@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     endereco TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     senha_hash TEXT NOT NULL DEFAULT '',
+    documento_hash TEXT,
     tipo_perfil TEXT NOT NULL CHECK (tipo_perfil IN ('Trabalhador', 'Contratante', 'Admin')),
     funcao_principal TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'Ativo' CHECK (status IN ('Ativo', 'Inativo')),
@@ -20,8 +21,13 @@ CREATE TABLE IF NOT EXISTS vagas (
     tipo_vaga TEXT NOT NULL,
     valor_dia INTEGER NOT NULL CHECK (valor_dia > 0), -- centavos
     localizacao TEXT NOT NULL,
+    logradouro TEXT NOT NULL DEFAULT '',
+    numero TEXT NOT NULL DEFAULT '',
+    complemento TEXT NOT NULL DEFAULT '',
+    cep TEXT NOT NULL DEFAULT '',
     latitude REAL,
     longitude REAL,
+    vaga_exemplo INTEGER NOT NULL DEFAULT 0 CHECK (vaga_exemplo IN (0, 1)),
     status_vaga TEXT NOT NULL DEFAULT 'Ativa' CHECK (status_vaga IN ('Ativa', 'Arquivada')),
     data_criacao TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

@@ -1,26 +1,29 @@
 # Trampo Já
 
-Protótipo acadêmico para publicação de vagas freelancer e registro de candidaturas. A tela Anunciar está integrada ao início, ao guia Como funciona, à busca, ao cadastro e ao painel.
+O Trampo Já conecta freelancers e empresas em São Paulo capital e Guarulhos. O site tem quatro telas públicas: Buscar vagas, Como funciona, Anunciar e Cadastro.
 
 ## Abrir o projeto
 
-1. Extraia o ZIP e abra o terminal do VS Code na pasta `trampo-ja-integrado`.
-2. Execute `python app.py`. No Windows, também é possível usar `py app.py`. No macOS ou Linux, use `python3 app.py`.
-3. Abra [http://127.0.0.1:8000](http://127.0.0.1:8000).
+Na pasta do repositório, execute `python3 app.py` em Linux ou macOS, ou `py app.py` no Windows. Abra [http://127.0.0.1:8000](http://127.0.0.1:8000). Use Python 3.10 ou superior. O projeto usa a biblioteca padrão e cria o banco SQLite `trampo-ja.sqlite3` na primeira execução. Para encerrar, pressione `Ctrl+C`.
 
-Use Python 3.10 ou superior. O projeto usa a biblioteca padrão do Python e cria o banco `trampo-ja.sqlite3` na primeira execução. Para encerrar o servidor, pressione `Ctrl+C`.
+Para testar com outro banco, configure a variável de ambiente `TRAMPOJA_DB` com o caminho de um arquivo SQLite antes de iniciar o servidor. O SQLite mantém os cadastros, os anúncios e as candidaturas entre execuções.
 
-## Demonstrar a integração
+## Demonstrar o projeto
 
-1. Em **Anunciar**, use o perfil de teste de **Contratante** e publique uma vaga. Um local como `Centro, Guarulhos – SP` permite demonstrar o filtro por distância.
-2. Em **Buscar vagas**, localize a vaga. Troque o perfil para **Freelancer** e clique em **Candidatar-se**.
-3. Abra o **Painel** com o perfil administrativo de teste. A aba **Vagas** exibe o anúncio e a contagem de candidaturas. A aba **Usuários** mostra os cadastros.
-4. Em **Cadastro**, crie um perfil fictício para demonstrar o registro e a tela **Entrar**. Use, por exemplo, um endereço de e-mail terminado em `@example.test`.
+| Perfil | E-mail de teste | Senha de teste |
+| --- | --- | --- |
+| Administrador | `painel@example.test` | `PainelDemo2026!` |
+| Empresa | `empresa@example.test` | `EmpresaDemo2026!` |
+| Freelancer | `freelancer@example.test` | `FreelaDemo2026!` |
 
-## Estrutura
+1. Como visitante, explore a busca e a prévia de Anunciar. Em **Como funciona**, execute a simulação do pagamento retido até a confirmação das duas partes. Essa simulação é independente das candidaturas salvas e usa valores fictícios.
+2. Entre como **Empresa** e publique uma vaga em São Paulo ou Guarulhos. Preencha cidade, bairro, rua ou avenida e número. CEP e complemento são opcionais. Em **Meus anúncios**, consulte o status e as candidaturas das vagas dessa empresa.
+3. Saia e entre como **Freelancer**. Encontre a vaga combinando categoria, cidade e bairro. Envie a candidatura.
+4. Volte à conta da **Empresa**, abra **Meus anúncios** e selecione **Ver** para consultar os dados fictícios da candidatura.
+5. Entre como **Administrador**. Em **Vagas**, consulte a empresa responsável, edite os anúncios ou altere seu status. Em **Contas**, crie perfis de empresa e freelancer ou controle a situação dessas contas.
 
-- `static/index.html`, `static/styles.css` e `static/app.js` contêm a interface.
-- `app.py` serve as telas e a API local.
-- `schema.sql` define `usuarios`, `vagas`, `candidaturas_escrow` e `sessoes`. A diária é armazenada em centavos.
+Novos cadastros solicitam CPF para freelancers e CNPJ para empresas. A validação confere o formato e os dígitos verificadores. Use documentos de teste.
 
-Rode localmente, com dados fictícios. Os perfis de demonstração entram sem senha pelo seletor. A busca calcula distâncias aproximadas em linha reta para os bairros de referência disponíveis. As candidaturas ficam salvas no banco. O protótipo não movimenta dinheiro.
+Em **Buscar vagas**, abra **Filtrar por distância aproximada** e clique em **Usar minha localização**. O navegador solicita permissão e ordena os resultados pela proximidade. Para limitar a busca, escolha uma distância máxima. O recurso funciona em HTTPS ou no endereço local do projeto. Também é possível escolher um bairro de referência manualmente.
+
+O cálculo ocorre no navegador e usa pontos aproximados dos bairros. Em vagas com endereço completo, **Ver no mapa** abre a busca pelo endereço. Vagas sem coordenadas seguem disponíveis nos outros filtros. As vagas iniciais são exemplos para testar o fluxo. Use dados fictícios no projeto local.

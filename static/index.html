@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#24204e">
-  <meta name="description" content="Protótipo acadêmico para anunciar vagas freelancer e encontrar oportunidades locais.">
+  <meta name="theme-color" content="#f8f7f2">
+  <meta name="description" content="Encontre ou anuncie vagas freelancer em São Paulo e Guarulhos com o Trampo Já.">
   <title>Trampo Já</title>
   <link rel="stylesheet" href="/styles.css">
   <script defer src="/app.js"></script>
@@ -17,10 +17,11 @@
         <a href="#como-funciona">Como funciona</a>
         <a href="#buscar">Buscar vagas</a>
         <a href="#anunciar">Anunciar</a>
-        <a href="#painel">Painel</a>
+        <a href="#meus-anuncios" hidden>Meus anúncios</a>
+        <a href="#painel" hidden>Painel administrativo</a>
         <a class="nav-signup" href="#cadastro">Cadastro</a>
       </nav>
-      <button class="header-button" type="button" id="account-button">Perfis de teste</button>
+      <button class="header-button" type="button" id="account-button">Entrar</button>
     </div>
   </header>
 
@@ -29,19 +30,51 @@
   </main>
 
   <footer class="footer">
-    <div class="shell"><a href="#inicio"><strong>Trampo Já</strong></a><span>Projeto acadêmico · Ambiente de demonstração</span></div>
+    <div class="shell">
+      <div class="footer-main">
+        <div class="footer-intro">
+          <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true"></span>Trampo Já</a>
+          <p>Oportunidades freelancer para quem busca trabalho e para quem contrata.</p>
+          <a class="footer-login" href="#entrar">Entrar na plataforma <span aria-hidden="true">→</span></a>
+        </div>
+        <nav class="footer-nav" aria-label="Navegação do rodapé">
+          <div class="footer-group">
+            <h2>Freelancers</h2>
+            <ul>
+              <li><a href="#buscar">Buscar vagas</a></li>
+              <li><a href="#cadastro">Cadastro</a></li>
+            </ul>
+          </div>
+          <div class="footer-group">
+            <h2>Empresas</h2>
+            <ul>
+              <li><a href="#anunciar">Anunciar vaga</a></li>
+              <li><a href="#meus-anuncios" hidden>Meus anúncios</a></li>
+            </ul>
+          </div>
+          <div class="footer-group">
+            <h2>Plataforma</h2>
+            <ul>
+              <li><a href="#como-funciona">Como funciona</a></li>
+              <li><a href="#faq">FAQ</a></li>
+              <li><a href="#painel" hidden>Painel administrativo</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>Trampo Já</p>
+      </div>
+    </div>
   </footer>
 
   <dialog class="panel" id="account-dialog" aria-labelledby="account-heading">
     <div class="dialog-head">
-      <h2 id="account-heading">Perfis de teste</h2>
+      <h2 id="account-heading">Minha conta</h2>
       <form method="dialog"><button class="quiet-button">Fechar</button></form>
     </div>
     <p id="account-details"></p>
-    <div class="profile-options">
-      <button class="quiet-button" type="button" data-profile="Trabalhador">Freelancer</button>
-      <button class="quiet-button" type="button" data-profile="Contratante">Contratante</button>
-      <button class="quiet-button" type="button" data-profile="Admin">Painel administrativo</button>
+    <div class="toolbar">
       <button class="quiet-button" type="button" id="logout">Sair do perfil</button>
     </div>
     <p class="status" id="account-status" role="status"></p>
