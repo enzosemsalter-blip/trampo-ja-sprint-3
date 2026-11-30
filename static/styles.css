@@ -248,7 +248,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .91rem; }
 th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 th { color: var(--muted); background: var(--tint); }
-.row-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.job-status-form { display: flex; flex-wrap: wrap; gap: 6px; }
+.job-status-form select { width: auto; min-height: 36px; padding: 5px 8px; }
+.job-status-form button { white-space: nowrap; }
 .status-active, .status-inactive { display: inline-block; white-space: nowrap; padding: 4px 8px; border-radius: 4px; font-weight: 650; }
 .status-active { background: var(--tint); color: var(--green-dark); }
 .status-inactive { background: #eeeae4; color: #554b3d; }

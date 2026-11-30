@@ -11,10 +11,11 @@ let user = null;
 let categories = [];
 let regions = {};
 let panelTab = "vagas";
+const homePage = "como-funciona";
 const profiles = {
-  freelancer: { role: "Trabalhador", label: "Freelancer", home: "buscar", detail: "Encontre vagas e envie candidaturas." },
-  empresa: { role: "Contratante", label: "Empresa", home: "anunciar", detail: "Publique vagas e acompanhe candidaturas." },
-  administrador: { role: "Admin", label: "Administrador", home: "painel", detail: "Gerencie contas e vagas do Trampo Já." },
+  freelancer: { role: "Trabalhador", label: "Freelancer", detail: "Encontre vagas e envie candidaturas." },
+  empresa: { role: "Contratante", label: "Empresa", detail: "Publique vagas e acompanhe candidaturas." },
+  administrador: { role: "Admin", label: "Administrador", detail: "Gerencie contas e vagas do Trampo Já." },
 };
 const profile = () => Object.values(profiles).find(({ role }) => role === user?.tipo_perfil);
 const isAdmin = () => user?.tipo_perfil === "Admin";
@@ -105,6 +106,7 @@ async function runAction(button, message, action) {
 
 function howPage() {
   app.innerHTML = hero("Como funciona", "Da publicação da vaga à liberação simulada da diária.") + content(`
+    <p class="status" id="home-status" role="status"></p>
     <div class="guide-layout">
       <section aria-labelledby="guide-title">
         <h2 id="guide-title" class="section-title">Da vaga ao trabalho concluído</h2>
@@ -130,6 +132,7 @@ function howPage() {
         <p class="demo-note">A simulação usa valores fictícios e não movimenta dinheiro.</p>
       </aside>
     </div>`);
+  status(app.querySelector("#home-status"), takeNotice());
   const steps = [
     ["Aguardando aceite", "Aceitar candidatura"],
     ["R$ 150,00 retidos · simulação", "Confirmar pela empresa"],
@@ -285,7 +288,7 @@ function authPage(mode = "signup", key, target) {
       } else if (publication && isCompany()) {
         window.location.hash = "anunciar";
       } else {
-        window.location.hash = profile().home;
+        window.location.hash = homePage;
       }
     });
   });
@@ -732,11 +735,15 @@ async function panelPage(section, isCurrent, admin) {
   const vacancyTable = () => table(["Vaga", ...(admin ? ["Empresa"] : []), "Diária", "Status", "Candidaturas", ...(admin ? ["Ações"] : [])], vagas.map((job) => `<tr>
     <td><strong>${admin && job.status_vaga === "Ativa" ? `<a class="table-link" href="#buscar/${job.id}">${escapeHtml(job.titulo)}</a>` : escapeHtml(job.titulo)}</strong><br>${escapeHtml(vacancyAddress(job))}</td>
     ${admin ? `<td>${escapeHtml(job.contratante)}</td>` : ""}
-    <td>${formatMoney(job.valor_dia)}</td><td>${badge(job.status_vaga, job.status_vaga === "Ativa")}</td>
+    <td>${formatMoney(job.valor_dia)}</td>
+    <td>${admin ? `<form class="job-status-form" data-job-status="${job.id}">
+      <select name="status_vaga" aria-label="Status de ${escapeHtml(job.titulo)}">
+        ${options(["Ativa", "Arquivada"], job.status_vaga)}
+      </select>
+      <button class="quiet-button" type="submit" disabled>Salvar status</button>
+    </form>` : badge(job.status_vaga, job.status_vaga === "Ativa")}</td>
     <td><a class="table-link" href="#${route}/${job.id}" aria-label="Ver candidaturas de ${escapeHtml(job.titulo)}">${job.candidaturas} · Ver</a></td>
-    ${admin ? `<td><div class="row-actions"><a class="quiet-button" href="#anunciar/${job.id}">Editar</a>
-      <button class="quiet-button" data-job-status="${job.id}" data-status="${job.status_vaga === "Ativa" ? "Arquivada" : "Ativa"}">${job.status_vaga === "Ativa" ? "Arquivar" : "Reativar"}</button>
-    </div></td>` : ""}</tr>`).join(""));
+    ${admin ? `<td><a class="quiet-button" href="#anunciar/${job.id}">Editar</a></td>` : ""}</tr>`).join(""));
   app.innerHTML = hero(admin ? "Painel administrativo" : "Meus anúncios", admin
     ? "Gerencie vagas e contas."
     : "Veja o status das suas vagas e os dados de quem se candidatou.") + content(`
@@ -771,13 +778,31 @@ async function panelPage(section, isCurrent, admin) {
         ["titulo", "contratante", "localizacao", "diaria", "candidaturas", "status_vaga"], "vagas.csv");
     }
   });
-  app.querySelectorAll("button[data-status]").forEach((button) => button.addEventListener("click", () => {
+  app.querySelectorAll(".job-status-form").forEach((form) => {
+    const select = form.elements.status_vaga;
+    const button = form.querySelector("button");
+    const original = select.value;
+    const jobId = form.dataset.jobStatus;
+    select.addEventListener("change", () => {
+      button.disabled = select.value === original;
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (button.disabled || select.value === original) return;
+      select.disabled = true;
+      await runAction(button, message, async () => {
+        await api(`vagas/${jobId}/status`, { status_vaga: select.value });
+        if (!isCurrent()) return;
+        nextNotice = "Status da vaga atualizado.";
+        await render();
+        app.querySelector(`[data-job-status="${jobId}"] select`)?.focus();
+      });
+      select.disabled = false;
+    });
+  });
+  app.querySelectorAll("button[data-user-status]").forEach((button) => button.addEventListener("click", () => {
     runAction(button, message, async () => {
-      if (button.dataset.jobStatus) {
-        await api(`vagas/${button.dataset.jobStatus}/status`, { status_vaga: button.dataset.status });
-      } else {
-        await api(`usuarios/${button.dataset.userStatus}/status`, { status: button.dataset.status });
-      }
+      await api(`usuarios/${button.dataset.userStatus}/status`, { status: button.dataset.status });
       nextNotice = "Status atualizado.";
       await render();
     });
@@ -803,11 +828,11 @@ async function render() {
   const version = ++renderVersion;
   const isCurrent = () => renderVersion === version;
   const [page, id, target] = (window.location.hash.slice(1) || "inicio").split("/");
-  const key = Object.hasOwn(routes, page) ? page : (profile()?.home || "buscar");
+  const key = Object.hasOwn(routes, page) ? page : homePage;
   const [title, draw] = routes[key];
   document.title = title + " | Trampo Já";
   navLinks.forEach((link) => {
-    const active = link.hash === "#" + key || (key === "meus-anuncios" && link.hash === "#anunciar");
+    const active = link.hash === "#" + key;
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
@@ -847,8 +872,8 @@ document.querySelector("#logout").addEventListener("click", (event) => {
     announceDraft = null;
     updateAccount();
     accountDialog.close();
-    if (window.location.hash === "#buscar") await render();
-    else window.location.hash = "buscar";
+    if (window.location.hash === "#" + homePage) await render();
+    else window.location.hash = homePage;
   });
 });
 
