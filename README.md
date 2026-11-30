@@ -16,7 +16,7 @@ Para testar com outro banco, configure a variável de ambiente `TRAMPOJA_DB` com
 | Empresa | `empresa@example.test` | `EmpresaDemo2026!` |
 | Freelancer | `freelancer@example.test` | `FreelaDemo2026!` |
 
-O login administrativo de teste fica em [/#entrar/administrador](http://127.0.0.1:8000/#entrar/administrador). Use **Painel administrativo → Contas → Criar conta** para cadastrar outro administrador.
+Para usar o login administrativo de teste, escolha **Entrar → Administrador**. Use **Painel administrativo → Contas → Criar conta** para cadastrar outro administrador.
 
 1. Como visitante, explore a busca e a prévia de Anunciar. Em **Como funciona**, execute a simulação do pagamento retido até a confirmação das duas partes. Essa simulação é independente das candidaturas salvas e usa valores fictícios.
 2. Entre como **Empresa** e publique uma vaga em São Paulo ou Guarulhos. Preencha cidade, bairro, rua ou avenida e número. CEP e complemento são opcionais. Acesse **Meus anúncios e candidaturas** pela tela **Anunciar** para consultar as vagas da empresa.

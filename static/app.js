@@ -174,7 +174,7 @@ function faqPage() {
 function loginPage(key, _isCurrent, target) {
   if (!Object.hasOwn(profiles, key)) {
     app.innerHTML = hero("Entrar", "Escolha o perfil que você quer acessar.") + content(`
-      <div class="login-options public-login-options">${Object.entries(profiles).filter(([, item]) => item.role !== "Admin").map(([name, item]) => `
+      <div class="login-options">${Object.entries(profiles).map(([name, item]) => `
         <a class="login-option" href="#entrar/${name}"><h2>${item.label}</h2>
         <p>${item.detail}</p><span aria-hidden="true">→</span></a>`).join("")}</div>`);
     return;

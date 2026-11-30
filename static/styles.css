@@ -236,7 +236,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .vacancy-top { margin-bottom: 7px; }
 
 .login-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.public-login-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .login-option { display: grid; gap: 4px; padding: 22px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
 .login-option:hover { border-color: var(--green); }
 .login-option h2 { font: 400 1.5rem var(--serif); }
