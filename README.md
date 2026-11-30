@@ -16,13 +16,15 @@ Para testar com outro banco, configure a variável de ambiente `TRAMPOJA_DB` com
 | Empresa | `empresa@example.test` | `EmpresaDemo2026!` |
 | Freelancer | `freelancer@example.test` | `FreelaDemo2026!` |
 
-1. Como visitante, explore a busca e a prévia de Anunciar. Em **Como funciona**, execute a simulação do pagamento retido até a confirmação das duas partes. Essa simulação é independente das candidaturas salvas e usa valores fictícios.
-2. Entre como **Empresa** e publique uma vaga em São Paulo ou Guarulhos. Preencha cidade, bairro, rua ou avenida e número. CEP e complemento são opcionais. Em **Meus anúncios**, consulte o status e as candidaturas das vagas dessa empresa.
-3. Saia e entre como **Freelancer**. Encontre a vaga combinando categoria, cidade e bairro. Envie a candidatura.
-4. Volte à conta da **Empresa**, abra **Meus anúncios** e selecione **Ver** para consultar os dados fictícios da candidatura.
-5. Entre como **Administrador**. Em **Vagas**, consulte a empresa responsável, edite os anúncios ou altere seu status. Em **Contas**, crie perfis de empresa e freelancer ou controle a situação dessas contas.
+O login administrativo de teste fica em [/#entrar/administrador](http://127.0.0.1:8000/#entrar/administrador). Use **Painel administrativo → Contas → Criar conta** para cadastrar outro administrador.
 
-Novos cadastros solicitam CPF para freelancers e CNPJ para empresas. A validação confere o formato e os dígitos verificadores. Use documentos de teste.
+1. Como visitante, explore a busca e a prévia de Anunciar. Em **Como funciona**, execute a simulação do pagamento retido até a confirmação das duas partes. Essa simulação é independente das candidaturas salvas e usa valores fictícios.
+2. Entre como **Empresa** e publique uma vaga em São Paulo ou Guarulhos. Preencha cidade, bairro, rua ou avenida e número. CEP e complemento são opcionais. Acesse **Meus anúncios e candidaturas** pela tela **Anunciar** para consultar as vagas da empresa.
+3. Saia e entre como **Freelancer**. Encontre a vaga combinando categoria, cidade e bairro. Envie a candidatura e acompanhe o registro em **Minhas candidaturas**.
+4. Volte à conta da **Empresa**, abra **Meus anúncios** e selecione **Ver** para consultar os dados fictícios da candidatura.
+5. Entre como **Administrador**. Em **Vagas**, consulte a empresa responsável, edite os anúncios ou altere seu status. Em **Contas**, crie perfis de empresa, freelancer e administrador ou controle a situação das contas de empresas e freelancers. Abra as candidaturas de uma vaga para registrar a retenção e a liberação simuladas. O estado fica salvo no SQLite e pode ser consultado pelos envolvidos.
+
+Os quadros de **Como funciona** abrem o formulário de cadastro no perfil escolhido. Novos cadastros solicitam CPF para freelancers e CNPJ para empresas. A validação confere o formato e os dígitos verificadores. Use documentos de teste.
 
 Em **Buscar vagas**, abra **Filtrar por distância aproximada** e clique em **Usar minha localização**. O navegador solicita permissão e ordena os resultados pela proximidade. Para limitar a busca, escolha uma distância máxima. O recurso funciona em HTTPS ou no endereço local do projeto. Também é possível escolher um bairro de referência manualmente.
 

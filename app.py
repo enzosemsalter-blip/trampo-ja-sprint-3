@@ -48,6 +48,7 @@ REGIONS = {
     },
 }
 PUBLIC_ROLES = ("Trabalhador", "Contratante")
+PAYMENT_STATES = {"Retido": "Sem pagamento", "Liberado": "Retido"}
 DEMO_EMAIL = {role: f"{mail}@example.test" for role, mail in
               (("Trabalhador", "freelancer"), ("Contratante", "empresa"), ("Admin", "painel"))}
 DEMO_PASSWORD = {
@@ -381,15 +382,28 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sessao":
             return {"usuario": dict(user) if user else None, "tipos": TYPES, "regioes": REGIONS}
         if path == "/api/vagas":
+            if user:
+                require(user, "Trabalhador", "Admin")
             return {"vagas": vacancy_rows(db,
                 """SELECT v.id, v.titulo, v.tipo_vaga, v.valor_dia, v.localizacao,
                           v.logradouro, v.numero, v.complemento, v.cep,
                           v.latitude, v.longitude, v.vaga_exemplo, u.nome_completo AS contratante,
-                          EXISTS (SELECT 1 FROM candidaturas_escrow c
-                                  WHERE c.vaga_id = v.id AND c.trabalhador_id = ?) AS ja_candidatado
+                          c.id IS NOT NULL AS ja_candidatado, c.status_pagamento
                    FROM vagas v JOIN usuarios u ON u.id = v.contratante_id
+                   LEFT JOIN candidaturas_escrow c ON c.vaga_id = v.id AND c.trabalhador_id = ?
                    WHERE v.status_vaga = 'Ativa' AND u.status = 'Ativo' ORDER BY v.id DESC""",
                 (user["id"] if user else None,))}
+        if path == "/api/minhas-candidaturas":
+            require(user, "Trabalhador")
+            return {"candidaturas": rows(db,
+                """SELECT v.id AS vaga_id, v.titulo, v.valor_dia, v.localizacao,
+                          v.logradouro, v.numero, v.complemento, v.cep,
+                          u.nome_completo AS contratante, c.data_candidatura, c.status_pagamento,
+                          (v.status_vaga = 'Ativa' AND u.status = 'Ativo') AS vaga_disponivel
+                   FROM candidaturas_escrow c
+                   JOIN vagas v ON v.id = c.vaga_id
+                   JOIN usuarios u ON u.id = v.contratante_id
+                   WHERE c.trabalhador_id = ? ORDER BY c.id DESC""", (user["id"],))}
         if path == "/api/minhas-vagas":
             require(user, "Contratante", "Admin")
             return {"vagas": vacancy_rows(db,
@@ -402,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
             require(user, "Admin")
             return {"usuarios": rows(db,
                 """SELECT id, nome_completo, email, tipo_perfil, funcao_principal, status
-                   FROM usuarios WHERE tipo_perfil <> 'Admin' ORDER BY id DESC"""),
+                   FROM usuarios ORDER BY id DESC"""),
                     "vagas": vacancy_rows(db,
                 """SELECT v.*, u.nome_completo AS contratante,
                           (SELECT COUNT(*) FROM candidaturas_escrow c WHERE c.vaga_id = v.id)
@@ -413,7 +427,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def applicants(self, db, user):
         return rows(db,
-            """SELECT c.vaga_id, c.data_candidatura, u.nome_completo, u.email,
+            """SELECT c.id, c.vaga_id, c.data_candidatura, c.status_pagamento, u.nome_completo, u.email,
                       u.telefone, u.endereco, u.funcao_principal
                FROM candidaturas_escrow c JOIN usuarios u ON c.trabalhador_id = u.id
                JOIN vagas v ON c.vaga_id = v.id
@@ -441,16 +455,43 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(401, "Este login pertence a outro tipo de perfil.")
             return {"usuario": {key: account[key] for key in ("id", "nome_completo", "tipo_perfil")}}, self.session(db, account["id"])
         if path == "/api/cadastro":
-            if user and user["tipo_perfil"] == "Admin":
-                raise ApiError(403, "Crie o perfil pelo painel administrativo.")
+            if user:
+                raise ApiError(403, "Saia da conta para fazer um novo cadastro ou use o painel administrativo.")
             account = self.register(db, data)
             return {"usuario": account}, self.session(db, account["id"])
         if path == "/api/usuarios":
             require(user, "Admin")
-            return {"usuario": self.register(db, data)}, None
+            return {"usuario": self.register(db, data, allow_admin=True)}, None
         if path == "/api/vagas":
-            require(user, "Contratante")
-            return {"id": self.save_vacancy(db, user, data)}, None
+            require(user, "Contratante", "Admin")
+            owner_id = user["id"]
+            if user["tipo_perfil"] == "Admin":
+                owner_id = data.get("contratante_id")
+                if type(owner_id) is not int or not 1 <= owner_id < 10**15:
+                    raise ApiError(400, "Selecione a empresa responsável pela vaga.")
+                db.execute("BEGIN IMMEDIATE")
+                if not db.execute("""SELECT 1 FROM usuarios
+                                     WHERE id = ? AND tipo_perfil = 'Contratante' AND status = 'Ativo'""",
+                                  (owner_id,)).fetchone():
+                    raise ApiError(400, "Selecione uma empresa ativa.")
+            return {"id": self.save_vacancy(db, user, data, owner_id=owner_id)}, None
+
+        payment = re.fullmatch(r"/api/candidaturas/([1-9]\d{0,14})/pagamento", path)
+        if payment:
+            require(user, "Admin")
+            new_status = choose(data, "status_pagamento", tuple(PAYMENT_STATES))
+            updated = db.execute(
+                "UPDATE candidaturas_escrow SET status_pagamento = ? WHERE id = ? AND status_pagamento = ?",
+                (new_status, int(payment[1]), PAYMENT_STATES[new_status]),
+            )
+            if not updated.rowcount:
+                application = db.execute("SELECT status_pagamento FROM candidaturas_escrow WHERE id = ?",
+                                         (int(payment[1]),)).fetchone()
+                if application is None:
+                    raise ApiError(404, "Candidatura não encontrada.")
+                if application["status_pagamento"] != new_status:
+                    raise ApiError(409, "O pagamento simulado está em outra etapa. Atualize a página.")
+            return {"status_pagamento": new_status}, None
 
         match = re.fullmatch(r"/api/vagas/([1-9]\d{0,14})(?:/(candidatura|status))?", path)
         if match:
@@ -490,13 +531,16 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": True}, None
         raise ApiError(404, "Página não encontrada.")
 
-    def register(self, db, data):
+    def register(self, db, data, *, allow_admin=False):
         name = required_text(data, "nome_completo", "o nome", 100)
-        phone = required_text(data, "telefone", "o telefone", 20)
-        address = required_text(data, "endereco", "o bairro e a cidade", 150)
         email = required_text(data, "email", "o e-mail", 100).lower()
-        role = choose(data, "tipo_perfil", PUBLIC_ROLES)
-        document = registration_document(data, role)
+        roles = (*PUBLIC_ROLES, "Admin") if allow_admin else PUBLIC_ROLES
+        role = choose(data, "tipo_perfil", roles)
+        phone, address, document = "", "", None
+        if role != "Admin":
+            phone = required_text(data, "telefone", "o telefone", 20)
+            address = required_text(data, "endereco", "o bairro e a cidade", 150)
+            document = registration_document(data, role)
         function = data.get("funcao_principal", "")
         if not isinstance(function, str) or len(function.strip()) > 100:
             raise ApiError(400, "Informe a área de atuação com até 100 caracteres.")
@@ -509,7 +553,8 @@ class Handler(BaseHTTPRequestHandler):
             """INSERT INTO usuarios
                (nome_completo, telefone, endereco, email, tipo_perfil, senha_hash, funcao_principal, documento_hash)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING""",
-            (name, phone, address, email, role, hashed_record(password), function.strip(), hashed_record(document)),
+            (name, phone, address, email, role, hashed_record(password), function.strip(),
+             hashed_record(document) if document else None),
         )
         if not result.rowcount:
             raise ApiError(409, "Esse e-mail já foi cadastrado.")
@@ -524,7 +569,7 @@ class Handler(BaseHTTPRequestHandler):
         if not result.rowcount:
             raise ApiError(404, "Vaga não encontrada.")
 
-    def save_vacancy(self, db, user, data, vacancy_id=None):
+    def save_vacancy(self, db, user, data, vacancy_id=None, *, owner_id=None):
         title = required_text(data, "titulo", "o título", 100)
         category = choose(data, "tipo_vaga", TYPES)
         if "cidade" in data or "bairro" in data:
@@ -550,7 +595,7 @@ class Handler(BaseHTTPRequestHandler):
                 """INSERT INTO vagas
                    (titulo, tipo_vaga, valor_dia, localizacao, latitude, longitude,
                     logradouro, numero, complemento, cep, contratante_id)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (*values, *address, user["id"]),
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (*values, *address, owner_id),
             ).lastrowid
         changes = "titulo = ?, tipo_vaga = ?, valor_dia = ?, localizacao = ?, latitude = ?, longitude = ?"
         if any(address):

@@ -6,18 +6,21 @@ const accountButton = document.querySelector("#account-button");
 const navLinks = document.querySelectorAll(".topbar nav a, .footer-nav a");
 const footerLogin = document.querySelector(".footer-login");
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 let user = null;
 let categories = [];
 let regions = {};
 let panelTab = "vagas";
 const profiles = {
   freelancer: { role: "Trabalhador", label: "Freelancer", home: "buscar", detail: "Encontre vagas e envie candidaturas." },
-  empresa: { role: "Contratante", label: "Empresa", home: "meus-anuncios", detail: "Publique vagas e acompanhe candidaturas." },
+  empresa: { role: "Contratante", label: "Empresa", home: "anunciar", detail: "Publique vagas e acompanhe candidaturas." },
   administrador: { role: "Admin", label: "Administrador", home: "painel", detail: "Gerencie contas e vagas do Trampo Já." },
 };
 const profile = () => Object.values(profiles).find(({ role }) => role === user?.tipo_perfil);
 const isAdmin = () => user?.tipo_perfil === "Admin";
 const isCompany = () => user?.tipo_perfil === "Contratante";
+const isFreelancer = () => user?.tipo_perfil === "Trabalhador";
+const paymentLabels = { "Sem pagamento": "Aguardando retenção", Retido: "Retido", Liberado: "Liberado" };
 let nextNotice = "";
 let renderVersion = 0;
 let searchSettings = null;
@@ -64,15 +67,21 @@ function options(values, current) {
   return values.map((value) => `<option${selected(value, current)}>${escapeHtml(value)}</option>`).join("");
 }
 
+function pageAllowed(page) {
+  if (["inicio", "como-funciona", "faq", "entrar"].includes(page)) return true;
+  if (page === "minhas-candidaturas") return isFreelancer();
+  if (isAdmin()) return page !== "meus-anuncios";
+  if (isCompany()) return ["anunciar", "meus-anuncios"].includes(page);
+  if (user) return page === "buscar";
+  return ["buscar", "anunciar", "cadastro"].includes(page);
+}
+
 function updateAccount() {
   accountButton.textContent = profile()?.label || "Entrar";
   document.querySelector("#account-details").textContent = user
     ? `${user.nome_completo} · ${profile().label}` : "";
-  const allowed = isAdmin() ? ["buscar", "painel"]
-    : isCompany() ? ["buscar", "anunciar", "meus-anuncios", "cadastro"]
-    : user ? ["buscar", "cadastro"] : ["buscar", "como-funciona", "anunciar", "cadastro"];
   navLinks.forEach((link) => {
-    link.hidden = link.hash !== "#faq" && !allowed.includes(link.hash.slice(1));
+    link.hidden = !pageAllowed(link.hash.slice(1));
   });
   footerLogin.hidden = Boolean(user);
   status(document.querySelector("#account-status"), "");
@@ -103,10 +112,15 @@ function howPage() {
           <li><h3>A empresa anuncia</h3><p>A empresa informa o trabalho, a diária e o local. A vaga aparece na busca assim que é publicada.</p></li>
           <li><h3>O freelancer se candidata</h3><p>Quem se interessa envia a candidatura. A empresa acompanha os interessados em Meus anúncios.</p></li>
           <li><h3>A diária fica reservada</h3><p>No fluxo proposto, a empresa escolhe um freelancer e a plataforma mantém o valor retido até a conclusão do serviço.</p></li>
-          <li><h3>O pagamento é liberado</h3><p>Depois que ambas as partes confirmam a entrega, a plataforma libera o valor ao freelancer.</p></li>
+          <li><h3>O pagamento é liberado</h3><p>Depois que ambas as partes confirmam a entrega, o valor pode ser liberado ao freelancer. Na demonstração, a administração registra a liberação simulada.</p></li>
         </ol>
-        <div class="toolbar"><a class="primary-button" href="#buscar">Buscar vagas</a>
-        ${!user || isCompany() ? '<a class="quiet-button" href="#anunciar">Anunciar vaga</a>' : ""}</div>
+        ${!user ? `<div class="login-options guide-profiles">
+          <a class="login-option" href="#cadastro/freelancer"><h3>Freelancer</h3><p>Criar conta para encontrar vagas.</p></a>
+          <a class="login-option" href="#cadastro/empresa"><h3>Empresa</h3><p>Criar conta para publicar vagas.</p></a>
+        </div>` : `<div class="toolbar">
+          ${pageAllowed("buscar") ? '<a class="primary-button" href="#buscar">Buscar vagas</a>' : ""}
+          ${pageAllowed("anunciar") ? '<a class="quiet-button" href="#anunciar">Anunciar vaga</a>' : ""}
+        </div>`}
       </section>
       <aside class="panel preview-panel">
         <h2>Simular a retenção</h2>
@@ -136,11 +150,11 @@ function faqPage() {
     <div class="panel faq-list">
       <details>
         <summary>Preciso de conta para buscar vagas?</summary>
-        <p>Você pode consultar e filtrar as vagas sem entrar. Para se candidatar, <a href="#entrar/freelancer">entre como freelancer</a> ou <a href="#cadastro">crie uma conta</a>.</p>
+        <p>Visitantes podem consultar e filtrar vagas. Para se candidatar, é preciso ter uma conta de freelancer. ${!user ? '<a href="#cadastro/freelancer">Criar conta de freelancer</a>' : ""}</p>
       </details>
       <details>
         <summary>Em quais cidades posso buscar vagas?</summary>
-        <p>O Trampo Já reúne vagas de São Paulo capital e Guarulhos. Em <a href="#buscar">Buscar vagas</a>, combine os filtros de cidade, bairro ou região e categoria.</p>
+        <p>O Trampo Já reúne vagas de São Paulo capital e Guarulhos. Em ${pageAllowed("buscar") ? '<a href="#buscar">Buscar vagas</a>' : "Buscar vagas"}, combine os filtros de cidade, bairro ou região e categoria.</p>
       </details>
       <details>
         <summary>Como envio uma candidatura?</summary>
@@ -160,7 +174,7 @@ function faqPage() {
 function loginPage(key, _isCurrent, target) {
   if (!Object.hasOwn(profiles, key)) {
     app.innerHTML = hero("Entrar", "Escolha o perfil que você quer acessar.") + content(`
-      <div class="login-options">${Object.entries(profiles).map(([name, item]) => `
+      <div class="login-options public-login-options">${Object.entries(profiles).filter(([, item]) => item.role !== "Admin").map(([name, item]) => `
         <a class="login-option" href="#entrar/${name}"><h2>${item.label}</h2>
         <p>${item.detail}</p><span aria-hidden="true">→</span></a>`).join("")}</div>`);
     return;
@@ -178,14 +192,14 @@ function authPage(mode = "signup", key, target) {
   const profilePath = context || (loginProfile ? "/" + key : "");
   const title = isLogin ? `Entrar como ${loginProfile.label.toLowerCase()}`
     : isAdminCreate ? "Criar conta" : "Cadastro";
-  const intro = isLogin ? loginProfile.detail : "Crie um perfil de freelancer ou empresa.";
+  const intro = isLogin ? loginProfile.detail : isAdminCreate
+    ? "Cadastre um freelancer, uma empresa ou outro administrador."
+    : "Crie um perfil de freelancer ou empresa.";
   app.innerHTML = hero(title, intro) + content(`
     ${application ? '<p class="info-note">Você voltará à vaga para confirmar a candidatura.</p>' : ""}
     ${publication ? '<p class="info-note">Você voltará ao formulário para continuar preparando o anúncio.</p>' : ""}
-    ${mode === "signup" && user ? `<p class="info-note" role="status">Você está usando uma conta de ${profile().label.toLowerCase()}.
-      Sair da conta permite criar um novo cadastro.</p>` : ""}
     <form class="panel form-panel auth-form" id="auth-form">
-      <fieldset ${mode === "signup" && user ? "disabled" : ""}>
+      <fieldset>
       <legend>${isLogin ? "Dados de acesso" : "Dados do perfil"}</legend>
       ${isLogin ? "" : '<p class="demo-note">Use dados fictícios neste ambiente de demonstração.</p>'}
       <div class="fields">
@@ -193,7 +207,9 @@ function authPage(mode = "signup", key, target) {
           <div class="field wide"><label for="profile">Tipo de perfil</label>
             <select id="profile" name="tipo_perfil" required><option value="">Selecione</option>
               <option value="Trabalhador"${selected(loginProfile?.role, "Trabalhador")}>Freelancer</option>
-              <option value="Contratante"${selected(loginProfile?.role, "Contratante")}>Empresa</option></select>
+              <option value="Contratante"${selected(loginProfile?.role, "Contratante")}>Empresa</option>
+              ${isAdminCreate ? '<option value="Admin">Administrador</option>' : ""}
+            </select>
           </div>
           <div class="field wide" data-document-role="Trabalhador" hidden>
             <label for="cpf">CPF</label>
@@ -203,10 +219,10 @@ function authPage(mode = "signup", key, target) {
             <label for="cnpj">CNPJ</label>
             <input id="cnpj" name="cnpj" autocomplete="off" autocapitalize="characters" maxlength="18" placeholder="00.000.000/0000-00" required disabled>
           </div>
-          <div class="field wide"><label for="name">Nome da pessoa ou da empresa</label><input id="name" name="nome_completo" maxlength="100" required></div>
-          <div class="field"><label for="phone">Telefone</label><input id="phone" name="telefone" type="tel" maxlength="20" placeholder="(00) 00000-0000" required></div>
-          <div class="field"><label for="address">Bairro e cidade</label><input id="address" name="endereco" maxlength="150" placeholder="Santana, São Paulo" required></div>
-          <div class="field wide"><label for="function">Área de atuação (opcional)</label><input id="function" name="funcao_principal" maxlength="100"></div>
+          <div class="field wide"><label for="name" id="profile-name-label">Nome da pessoa ou da empresa</label><input id="name" name="nome_completo" maxlength="100" required></div>
+          <div class="field" data-public-profile><label for="phone">Telefone</label><input id="phone" name="telefone" type="tel" maxlength="20" placeholder="(00) 00000-0000" required></div>
+          <div class="field" data-public-profile><label for="address">Bairro e cidade</label><input id="address" name="endereco" maxlength="150" placeholder="Santana, São Paulo" required></div>
+          <div class="field wide" data-public-profile><label for="function">Área de atuação (opcional)</label><input id="function" name="funcao_principal" maxlength="100"></div>
         `}
         <div class="field ${isLogin ? "wide" : ""}"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" maxlength="100" placeholder="nome@example.test" required></div>
         <div class="field ${isLogin ? "wide" : ""}"><label for="password">Senha</label><input id="password" name="senha" type="password" autocomplete="${isLogin ? "current-password" : "new-password"}" minlength="8" maxlength="128" required></div>
@@ -216,13 +232,15 @@ function authPage(mode = "signup", key, target) {
       </fieldset>
       <div class="auth-links">
         <a class="support-link" href="${isAdminCreate ? "#painel" : "#entrar" + (isLogin ? "" : profilePath)}">${isAdminCreate ? "Voltar ao painel" : isLogin ? "Escolher outro perfil" : "Já tenho conta"}</a>
-        ${isLogin && key !== "administrador" ? `<a class="support-link" href="#cadastro${profilePath}">Criar conta</a>` : ""}
+        ${isLogin && !user && key !== "administrador" ? `<a class="support-link" href="#cadastro${profilePath}">Criar conta</a>` : ""}
       </div>
     </form>`, "narrow");
   const form = app.querySelector("#auth-form");
   if (!isLogin) {
     const role = form.elements.tipo_perfil;
     const documentFields = form.querySelectorAll("[data-document-role]");
+    const publicFields = form.querySelectorAll("[data-public-profile]");
+    const nameLabel = form.querySelector("#profile-name-label");
     const updateDocument = () => {
       for (const field of documentFields) {
         const active = field.dataset.documentRole === role.value;
@@ -230,6 +248,12 @@ function authPage(mode = "signup", key, target) {
         field.hidden = !active;
         input.disabled = !active;
         if (!active) input.value = "";
+      }
+      const adminProfile = role.value === "Admin";
+      nameLabel.textContent = adminProfile ? "Nome completo" : "Nome da pessoa ou da empresa";
+      for (const field of publicFields) {
+        field.hidden = adminProfile;
+        field.querySelector("input").disabled = adminProfile;
       }
     };
     role.addEventListener("change", updateDocument);
@@ -247,7 +271,13 @@ function authPage(mode = "signup", key, target) {
         return;
       }
       if (isLogin) data.tipo_perfil = loginProfile.role;
+      const oldUser = user;
       ({ usuario: user } = await api(isLogin ? "login" : "cadastro", data));
+      if (oldUser && oldUser.id !== user.id) {
+        announceDraft = null;
+        searchSettings = null;
+        panelTab = "vagas";
+      }
       updateAccount();
       if (!isLogin) nextNotice = "Perfil cadastrado com sucesso.";
       if (application && user.tipo_perfil === "Trabalhador") {
@@ -281,11 +311,13 @@ function vacancyAddress(vacancy, includeComplement = true) {
 
 async function announcePage(editId, isCurrent) {
   const intro = "Informe o trabalho, a diária e o local da vaga.";
-  if ((editId && !isAdmin()) || (!editId && user && !isCompany())) {
+  if (editId && !isAdmin()) {
     guardedPage("Anunciar vaga", intro, editId ? "administrador" : "empresa");
     return;
   }
   const vacancy = editId ? (await api("minhas-vagas")).vagas.find((job) => job.id === Number(editId)) : null;
+  const companies = !editId && isAdmin()
+    ? (await api("painel")).usuarios.filter(account => account.tipo_perfil === "Contratante" && account.status === "Ativo") : null;
   if (!isCurrent()) return;
   if (editId && !vacancy) throw new Error("Vaga não encontrada.");
   const title = vacancy ? "Editar vaga" : "Anunciar vaga";
@@ -293,10 +325,16 @@ async function announcePage(editId, isCurrent) {
   const draft = editId ? null : announceDraft;
   const addressRequired = !vacancy || Boolean(vacancy.logradouro);
   app.innerHTML = hero(title, intro) + content(`
+    ${isCompany() ? '<a class="support-link announce-management" href="#meus-anuncios">Meus anúncios e candidaturas</a>' : ""}
     <div class="split">
       <form class="panel form-panel" id="vacancy-form" aria-labelledby="form-title">
         <h2 id="form-title">Detalhes da vaga</h2><p class="status" role="status"></p>
         <div class="fields">
+          ${companies ? `<div class="field wide"><label for="job-company">Empresa responsável</label>
+            <select id="job-company" name="contratante_id" required><option value="">Selecione</option>
+              ${companies.map(account => `<option value="${account.id}">${escapeHtml(account.nome_completo)} · ${escapeHtml(account.email)}</option>`).join("")}
+            </select>
+          </div>` : ""}
           <div class="field wide"><label for="title">Título da vaga</label>
             <input id="title" name="titulo" maxlength="100" placeholder="Ex.: Garçom para evento de sábado" value="${escapeHtml(vacancy?.titulo)}" required>
           </div>
@@ -384,11 +422,12 @@ async function announcePage(editId, isCurrent) {
     runAction(event.submitter, message, async () => {
       const data = Object.fromEntries(new FormData(form));
       data.valor_dia = amount;
+      if (companies) data.contratante_id = Number(data.contratante_id);
       await api(vacancy ? "vagas/" + vacancy.id : "vagas", data);
       if (!editId) announceDraft = null;
       nextNotice = vacancy ? "Vaga atualizada." : "Vaga publicada. Ela já aparece em Buscar vagas.";
       panelTab = "vagas";
-      window.location.hash = profile().home;
+      window.location.hash = isCompany() ? "meus-anuncios" : "painel";
     });
   });
 }
@@ -518,6 +557,7 @@ async function searchPage(jobId, isCurrent) {
       <p class="location">${escapeHtml(vacancyAddress(vacancy))}
       ${km === null ? "" : `<span class="distance">· ${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km</span>`}</p>
       <p class="location">${escapeHtml(vacancy.contratante)}</p>
+      ${vacancy.status_pagamento && vacancy.status_pagamento !== "Sem pagamento" ? `<p class="location">Pagamento simulado: ${paymentLabels[vacancy.status_pagamento]}</p>` : ""}
       ${mapUrl ? `<a class="table-link map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Ver no mapa</a>` : ""}</div>
       <div class="result-action"><p class="pay">${formatMoney(vacancy.valor_dia)} <small>por dia</small></p>
       ${!user ? `<a class="quiet-button" href="#entrar/freelancer/${vacancy.id}">Entrar para se candidatar</a>` :
@@ -606,6 +646,27 @@ function table(headings, body) {
     <tbody>${body || `<tr><td colspan="${headings.length}">Nenhum registro ainda.</td></tr>`}</tbody></table></div>`;
 }
 
+async function myApplicationsPage(_id, isCurrent) {
+  const { candidaturas } = await api("minhas-candidaturas");
+  if (!isCurrent()) return;
+  const history = candidaturas.map((application) => {
+    const title = escapeHtml(application.titulo);
+    const date = dateFormat.format(new Date(application.data_candidatura.replace(" ", "T") + "Z"));
+    const vacancy = application.vaga_disponivel
+      ? `<a class="table-link" href="#buscar/${application.vaga_id}">${title}</a>`
+      : title;
+    return `<tr><td><strong>${vacancy}</strong><br>${escapeHtml(vacancyAddress(application))}</td>
+      <td>${escapeHtml(application.contratante)}</td>
+      <td>${date}</td><td>${formatMoney(application.valor_dia)}</td>
+      <td>${badge(application.vaga_disponivel ? "Disponível" : "Indisponível", application.vaga_disponivel)}</td>
+      <td>${badge(paymentLabels[application.status_pagamento] ?? "—", application.status_pagamento === "Liberado")}</td></tr>`;
+  }).join("");
+  app.innerHTML = hero("Minhas candidaturas", "Consulte o histórico das vagas às quais você se candidatou.") + content(
+    history ? table(["Vaga", "Empresa", "Envio", "Diária", "Disponibilidade da vaga", "Pagamento simulado"], history)
+      : '<section class="panel inset-panel"><p>Você ainda não enviou candidaturas.</p><div class="toolbar"><a class="primary-button" href="#buscar">Buscar vagas</a></div></section>',
+  );
+}
+
 function exportCSV(headers, entries, properties, filename) {
   function cell(value) {
     const text = String(value ?? "");
@@ -623,11 +684,6 @@ function exportCSV(headers, entries, properties, filename) {
 }
 
 async function panelPage(section, isCurrent, admin) {
-  if (admin ? !isAdmin() : !isCompany()) {
-    guardedPage(admin ? "Painel administrativo" : "Meus anúncios", "Área reservada para este perfil.",
-      admin ? "administrador" : "empresa");
-    return;
-  }
   if (admin && section === "novo-usuario") {
     authPage("admin-create");
     return;
@@ -642,22 +698,39 @@ async function panelPage(section, isCurrent, admin) {
     app.innerHTML = hero("Candidaturas", escapeHtml(vacancy.titulo)) + content(`
       <a class="support-link" href="#${route}">← Voltar às vagas</a>
       <div class="table-panel">
-        ${table(["Nome", "Área de atuação", "E-mail", "Telefone", "Região"], applicants.map((person) => `<tr>
+        ${admin ? '<p class="demo-note">A retenção e a liberação no painel são simulações.</p>' : ""}
+        <p class="status" role="status"></p>
+        ${table(["Nome", "Área de atuação", "E-mail", "Telefone", "Região", "Pagamento simulado", ...(admin ? ["Ações"] : [])], applicants.map((person) => `<tr>
           <td>${escapeHtml(person.nome_completo)}</td><td>${escapeHtml(person.funcao_principal || "—")}</td>
           <td>${escapeHtml(person.email)}</td><td>${escapeHtml(person.telefone)}</td>
-          <td>${escapeHtml(person.endereco)}</td></tr>`).join(""))}
+          <td>${escapeHtml(person.endereco)}</td>
+          <td>${badge(paymentLabels[person.status_pagamento] ?? "—", person.status_pagamento === "Liberado")}</td>
+          ${admin ? `<td>${person.status_pagamento === "Sem pagamento" ? `<button class="quiet-button" data-payment-id="${person.id}" data-payment-status="Retido">Simular retenção</button>`
+            : person.status_pagamento === "Retido" ? `<button class="quiet-button" data-payment-id="${person.id}" data-payment-status="Liberado">Liberar pagamento</button>` : "—"}</td>` : ""}
+          </tr>`).join(""))}
       </div>`);
+    const message = app.querySelector(".status");
+    status(message, takeNotice());
+    app.querySelectorAll("[data-payment-id]").forEach((button) => button.addEventListener("click", () => {
+      runAction(button, message, async () => {
+        const { status_pagamento } = await api(`candidaturas/${button.dataset.paymentId}/pagamento`,
+          { status_pagamento: button.dataset.paymentStatus });
+        if (!isCurrent()) return;
+        nextNotice = status_pagamento === "Liberado" ? "Pagamento simulado liberado." : "Retenção simulada registrada.";
+        await render();
+      });
+    }));
     return;
   }
   const showUsers = admin && panelTab === "usuarios";
   const userTable = () => table(["Nome", "E-mail", "Perfil", "Status", "Ações"], usuarios.map((account) => `<tr>
     <td>${escapeHtml(account.nome_completo)}</td><td>${escapeHtml(account.email)}</td>
-    <td>${account.tipo_perfil === "Contratante" ? "Empresa" : "Freelancer"}</td>
+    <td>${escapeHtml(Object.values(profiles).find(item => item.role === account.tipo_perfil)?.label)}</td>
     <td>${badge(account.status, account.status === "Ativo")}</td><td>
-    <button class="quiet-button" data-user-status="${account.id}" data-status="${account.status === "Ativo" ? "Inativo" : "Ativo"}">${account.status === "Ativo" ? "Desativar" : "Reativar"}</button>
+    ${account.tipo_perfil === "Admin" ? "—" : `<button class="quiet-button" data-user-status="${account.id}" data-status="${account.status === "Ativo" ? "Inativo" : "Ativo"}">${account.status === "Ativo" ? "Desativar" : "Reativar"}</button>`}
     </td></tr>`).join(""));
   const vacancyTable = () => table(["Vaga", ...(admin ? ["Empresa"] : []), "Diária", "Status", "Candidaturas", ...(admin ? ["Ações"] : [])], vagas.map((job) => `<tr>
-    <td><strong>${job.status_vaga === "Ativa" ? `<a class="table-link" href="#buscar/${job.id}">${escapeHtml(job.titulo)}</a>` : escapeHtml(job.titulo)}</strong><br>${escapeHtml(vacancyAddress(job))}</td>
+    <td><strong>${admin && job.status_vaga === "Ativa" ? `<a class="table-link" href="#buscar/${job.id}">${escapeHtml(job.titulo)}</a>` : escapeHtml(job.titulo)}</strong><br>${escapeHtml(vacancyAddress(job))}</td>
     ${admin ? `<td>${escapeHtml(job.contratante)}</td>` : ""}
     <td>${formatMoney(job.valor_dia)}</td><td>${badge(job.status_vaga, job.status_vaga === "Ativa")}</td>
     <td><a class="table-link" href="#${route}/${job.id}" aria-label="Ver candidaturas de ${escapeHtml(job.titulo)}">${job.candidaturas} · Ver</a></td>
@@ -712,29 +785,42 @@ async function panelPage(section, isCurrent, admin) {
 }
 
 const routes = {
-  inicio: ["Buscar vagas", searchPage],
   "como-funciona": ["Como funciona", howPage],
   faq: ["Perguntas frequentes", faqPage],
   buscar: ["Buscar vagas", searchPage],
+  "minhas-candidaturas": ["Minhas candidaturas", myApplicationsPage],
   anunciar: ["Anunciar", announcePage],
   painel: ["Painel administrativo", (section, current) => panelPage(section, current, true)],
   "meus-anuncios": ["Meus anúncios", (section, current) => panelPage(section, current, false)],
-  cadastro: ["Cadastro", (key, _current, target) => authPage("signup", key, target)],
+  cadastro: ["Cadastro", (key, _current, target) => {
+    if (isAdmin()) authPage("admin-create");
+    else authPage("signup", key, target);
+  }],
   entrar: ["Entrar", loginPage],
 };
 
 async function render() {
   const version = ++renderVersion;
   const isCurrent = () => renderVersion === version;
-  const [key, id, target] = (window.location.hash.slice(1) || "inicio").split("/");
-  const [title, draw] = Object.hasOwn(routes, key) ? routes[key] : routes.inicio;
+  const [page, id, target] = (window.location.hash.slice(1) || "inicio").split("/");
+  const key = Object.hasOwn(routes, page) ? page : (profile()?.home || "buscar");
+  const [title, draw] = routes[key];
   document.title = title + " | Trampo Já";
   navLinks.forEach((link) => {
-    const active = link.hash === "#" + (key === "inicio" ? "buscar" : key);
+    const active = link.hash === "#" + key || (key === "meus-anuncios" && link.hash === "#anunciar");
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   try {
+    if (!pageAllowed(key)) {
+      if (!user && (key === "meus-anuncios" || key === "painel")) {
+        guardedPage(title, "Entre com uma conta autorizada para acessar esta área.", key === "painel" ? "administrador" : "empresa");
+      } else {
+        app.innerHTML = hero(title, "Esta área está reservada a outro tipo de perfil.")
+          + content('<a class="primary-button" href="#inicio">Voltar ao início</a>');
+      }
+      return;
+    }
     return await draw(id, isCurrent, target);
   } catch (error) {
     if (!isCurrent()) return;
@@ -751,6 +837,7 @@ accountButton.addEventListener("click", () => {
   updateAccount();
   accountDialog.showModal();
 });
+document.querySelector("#switch-account").addEventListener("click", () => accountDialog.close());
 document.querySelector("#logout").addEventListener("click", (event) => {
   runAction(event.currentTarget, document.querySelector("#account-status"), async () => {
     ({ usuario: user } = await api("sair", {}));
