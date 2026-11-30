@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24204e">
+  <meta name="description" content="Protótipo acadêmico para anunciar vagas freelancer e encontrar oportunidades locais.">
+  <title>Trampo Já</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell">
+      <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true"></span>Trampo Já</a>
+      <nav aria-label="Navegação principal">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#buscar">Buscar vagas</a>
+        <a href="#anunciar">Anunciar</a>
+        <a href="#painel">Painel</a>
+        <a class="nav-signup" href="#cadastro">Cadastro</a>
+      </nav>
+      <button class="header-button" type="button" id="account-button">Perfis de teste</button>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1">
+    <div class="shell loading">Carregando a Trampo Já…</div>
+  </main>
+
+  <footer class="footer">
+    <div class="shell"><a href="#inicio"><strong>Trampo Já</strong></a><span>Projeto acadêmico · Ambiente de demonstração</span></div>
+  </footer>
+
+  <dialog class="panel" id="account-dialog" aria-labelledby="account-heading">
+    <div class="dialog-head">
+      <h2 id="account-heading">Perfis de teste</h2>
+      <form method="dialog"><button class="quiet-button">Fechar</button></form>
+    </div>
+    <p id="account-details"></p>
+    <div class="profile-options">
+      <button class="quiet-button" type="button" data-profile="Trabalhador">Freelancer</button>
+      <button class="quiet-button" type="button" data-profile="Contratante">Contratante</button>
+      <button class="quiet-button" type="button" data-profile="Admin">Painel administrativo</button>
+      <button class="quiet-button" type="button" id="logout">Sair do perfil</button>
+    </div>
+    <p class="status" id="account-status" role="status"></p>
+  </dialog>
+</body>
+</html>
