@@ -1,11 +1,24 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Button, Alert } from "@mui/material";
-import { Activity, Download, Users, BriefcaseBusiness } from "lucide-react";
+import {
+  Activity,
+  Download,
+  Users,
+  BriefcaseBusiness,
+  Search,
+} from "lucide-react";
+import SpotlightCard from "./components/SpotlightCard";
+import {
+  AnimatedCounter,
+  TiltSurface,
+  emitToast,
+} from "./components/KineticPrimitives";
 import {
   useData,
   useAction,
   Feedback,
   api,
+  fold,
   money,
   PageTitle,
   labels,
@@ -15,6 +28,25 @@ import {
 function utcTime(s) {
   return new Date(s.replace(" ", "T") + "Z").toLocaleString("pt-BR");
 }
+
+function StatusPill({ value }) {
+  const map = {
+    Ativa: "is-green",
+    Ativo: "is-green",
+    Liberado: "is-green",
+    Retido: "is-amber",
+    Pendente: "is-amber",
+    Arquivada: "is-muted",
+    Inativo: "is-muted",
+  };
+  return (
+    <span className={"status-pill " + (map[value] || "is-muted")}>
+      <i aria-hidden="true" />
+      {value}
+    </span>
+  );
+}
+
 function Table({ cols, rows }) {
   return (
     <div className="table-wrap">
@@ -40,6 +72,7 @@ function Table({ cols, rows }) {
     </div>
   );
 }
+
 function exportCSV(cols, rows) {
   const cell = (v) => {
     let s = String(v ?? "");
@@ -59,10 +92,13 @@ function exportCSV(cols, rows) {
   a.href = url;
   a.download = "trampo-ja.csv";
   a.click();
+  emitToast("Arquivo CSV exportado");
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
 export function Dashboard({ admin, section }) {
   const [cursor, setCursor] = useState(null);
+  const [tableQuery, setTableQuery] = useState("");
   const eventPath = cursor ? "atividade/" + cursor : "atividade";
   const resource = useData(admin ? "painel" : "minhas-vagas", 15000),
     events = useData(
@@ -71,18 +107,41 @@ export function Dashboard({ admin, section }) {
     );
   const a = useAction(),
     data = resource.data;
+
+  const usuarios = data?.usuarios || [];
+  const vagas = data?.vagas || [];
+  const candidatos = data?.candidatos || [];
+
+  const filteredAccounts = useMemo(() => {
+    const q = fold(tableQuery.trim());
+    if (!q) return usuarios;
+    return usuarios.filter((u) =>
+      fold([u.nome_completo, u.email, labels[u.tipo_perfil], u.status].join(" ")).includes(q),
+    );
+  }, [usuarios, tableQuery]);
+
+  const filteredJobs = useMemo(() => {
+    const q = fold(tableQuery.trim());
+    if (!q) return vagas;
+    return vagas.filter((v) =>
+      fold([v.titulo, v.localizacao, v.status_vaga].join(" ")).includes(q),
+    );
+  }, [vagas, tableQuery]);
+
   if (!data) return <Feedback resource={resource} />;
-  const { usuarios = [], vagas, candidatos } = data,
-    tab = section || "atividade";
+  const tab = section || "atividade";
   const vacancy = vagas.find((j) => j.id === Number(section));
   const prefix = admin ? "painel" : "meus-anuncios";
-  function write(path, payload) {
+
+  function write(path, payload, msg) {
     a.run(async () => {
       await api(path, payload);
+      if (msg) emitToast(msg);
       resource.reload();
       events.reload();
     });
   }
+
   const accounts = tab === "contas";
   const exportTable = () =>
     accounts
@@ -104,6 +163,7 @@ export function Dashboard({ admin, section }) {
             v.candidaturas,
           ]),
         );
+
   return (
     <section className="inner-page">
       <PageTitle
@@ -116,23 +176,42 @@ export function Dashboard({ admin, section }) {
       </PageTitle>
       <Feedback resource={resource} />
       {a.error && <Alert severity="error">{a.error}</Alert>}
+
       <div className="metrics">
         {[
           [
             BriefcaseBusiness,
+            "peach",
+            "#ff9e64",
             "Vagas ativas",
             vagas.filter((v) => v.status_vaga === "Ativa").length,
           ],
-          [Users, "Candidaturas", candidatos.length],
-          ...(admin ? [[Activity, "Contas", usuarios.length]] : []),
-        ].map(([Icon, label, n]) => (
-          <div key={label}>
-            <Icon />
-            <span>{label}</span>
-            <b>{n}</b>
-          </div>
+          [Users, "mint", "#5eb888", "Candidaturas", candidatos.length],
+          ...(admin
+            ? [[Activity, "blue", "#5ea2e0", "Contas", usuarios.length]]
+            : []),
+        ].map(([Icon, color, spot, label, n]) => (
+          <TiltSurface key={label} maxTilt={2.2}>
+            <SpotlightCard
+              theme="light"
+              spotlightColor={spot}
+              className="metric-card"
+              proximity={30}
+            >
+              <span className={"telemetry-icon " + color}>
+                <Icon size={18} />
+              </span>
+              <div>
+                <span>{label}</span>
+                <b>
+                  <AnimatedCounter value={n} />
+                </b>
+              </div>
+            </SpotlightCard>
+          </TiltSurface>
         ))}
       </div>
+
       {admin && (
         <div className="tabs">
           {[
@@ -144,12 +223,14 @@ export function Dashboard({ admin, section }) {
               key={k}
               aria-current={tab === k ? "page" : undefined}
               href={"#painel/" + k}
+              onClick={() => setTableQuery("")}
             >
               {v}
             </a>
           ))}
         </div>
       )}
+
       <section className="data-panel">
         {vacancy ? (
           <>
@@ -182,19 +263,25 @@ export function Dashboard({ admin, section }) {
                       {c.telefone}
                     </>,
                     c.endereco,
-                    c.status_pagamento,
+                    <StatusPill value={c.status_pagamento} />,
                     ...(admin
                       ? [
                           c.status_pagamento !== "Liberado" ? (
                             <Button
                               disabled={a.busy}
                               onClick={() =>
-                                write("candidaturas/" + c.id + "/pagamento", {
-                                  status_pagamento:
-                                    c.status_pagamento === "Retido"
-                                      ? "Liberado"
-                                      : "Retido",
-                                })
+                                write(
+                                  "candidaturas/" + c.id + "/pagamento",
+                                  {
+                                    status_pagamento:
+                                      c.status_pagamento === "Retido"
+                                        ? "Liberado"
+                                        : "Retido",
+                                  },
+                                  c.status_pagamento === "Retido"
+                                    ? "Pagamento simulado liberado"
+                                    : "Pagamento simulado retido",
+                                )
                               }
                             >
                               {c.status_pagamento === "Retido"
@@ -215,7 +302,7 @@ export function Dashboard({ admin, section }) {
             <div className="section-head">
               <h2>{cursor ? "Histórico de eventos" : "Últimos eventos"}</h2>
               <span className="live">
-                <i />
+                <span className="pulse-dot is-emerald" aria-hidden="true" />
                 {events.error
                   ? "Conexão interrompida"
                   : cursor
@@ -273,6 +360,15 @@ export function Dashboard({ admin, section }) {
             <div className="section-head">
               <h2>{accounts ? "Contas cadastradas" : "Vagas publicadas"}</h2>
               <div className="actions">
+                <label className="table-search">
+                  <Search size={14} />
+                  <input
+                    value={tableQuery}
+                    onChange={(e) => setTableQuery(e.target.value)}
+                    placeholder={accounts ? "Filtrar contas…" : "Filtrar vagas…"}
+                    aria-label={accounts ? "Filtrar contas" : "Filtrar vagas"}
+                  />
+                </label>
                 {admin && (
                   <Button
                     startIcon={<Download size={15} />}
@@ -289,20 +385,24 @@ export function Dashboard({ admin, section }) {
             {accounts ? (
               <Table
                 cols={["Nome", "E-mail", "Perfil", "Status", "Ações"]}
-                rows={usuarios.map((u) => ({
+                rows={filteredAccounts.map((u) => ({
                   key: u.id,
                   cells: [
                     u.nome_completo,
                     u.email,
                     labels[u.tipo_perfil],
-                    u.status,
+                    <StatusPill value={u.status} />,
                     u.tipo_perfil !== "Admin" && (
                       <Button
                         disabled={a.busy}
                         onClick={() =>
-                          write("usuarios/" + u.id + "/status", {
-                            status: u.status === "Ativo" ? "Inativo" : "Ativo",
-                          })
+                          write(
+                            "usuarios/" + u.id + "/status",
+                            {
+                              status: u.status === "Ativo" ? "Inativo" : "Ativo",
+                            },
+                            "Status da conta atualizado",
+                          )
                         }
                       >
                         {u.status === "Ativo" ? "Desativar" : "Reativar"}
@@ -320,7 +420,7 @@ export function Dashboard({ admin, section }) {
                   "Candidaturas",
                   ...(admin ? ["Ações"] : []),
                 ]}
-                rows={vagas.map((v) => ({
+                rows={filteredJobs.map((v) => ({
                   key: v.id,
                   cells: [
                     <>
@@ -328,7 +428,7 @@ export function Dashboard({ admin, section }) {
                       <small>{v.localizacao}</small>
                     </>,
                     money(v.valor_dia),
-                    v.status_vaga,
+                    <StatusPill value={v.status_vaga} />,
                     <a href={"#" + prefix + "/" + v.id}>
                       {v.candidaturas} · Ver
                     </a>,
@@ -339,12 +439,16 @@ export function Dashboard({ admin, section }) {
                             <Button
                               disabled={a.busy}
                               onClick={() =>
-                                write("vagas/" + v.id + "/status", {
-                                  status_vaga:
-                                    v.status_vaga === "Ativa"
-                                      ? "Arquivada"
-                                      : "Ativa",
-                                })
+                                write(
+                                  "vagas/" + v.id + "/status",
+                                  {
+                                    status_vaga:
+                                      v.status_vaga === "Ativa"
+                                        ? "Arquivada"
+                                        : "Ativa",
+                                  },
+                                  "Status da vaga atualizado",
+                                )
                               }
                             >
                               {v.status_vaga === "Ativa"
@@ -364,6 +468,7 @@ export function Dashboard({ admin, section }) {
     </section>
   );
 }
+
 export function Applications() {
   const r = useData("minhas-candidaturas", 15000);
   return (
@@ -393,7 +498,7 @@ export function Applications() {
                 c.contratante,
                 money(c.valor_dia),
                 utcTime(c.data_candidatura),
-                c.status_pagamento,
+                <StatusPill value={c.status_pagamento} />,
               ],
             }))}
           />
