@@ -8,6 +8,12 @@ Na pasta do repositório, execute `python3 app.py` em Linux ou macOS, ou `py app
 
 Para testar com outro banco, configure a variável de ambiente `TRAMPOJA_DB` com o caminho de um arquivo SQLite antes de iniciar o servidor. O SQLite mantém os cadastros, os anúncios e as candidaturas entre execuções.
 
+## Deploy na Vercel
+
+Conecte este repositório ao projeto da Vercel e mantenha **Root Directory** na raiz do repositório. O arquivo `vercel.json` encaminha a página inicial, os arquivos estáticos e a API para o ponto de entrada Python `wsgi.py`.
+
+O deploy serve como demonstração. O SQLite fica em `/tmp` na Vercel. Cadastros, vagas, candidaturas e sessões podem desaparecer entre instâncias ou após um novo deploy. Use apenas dados fictícios. Para armazenar dados reais, é necessário um banco persistente e contas administrativas com credenciais próprias.
+
 ## Demonstrar o projeto
 
 | Perfil | E-mail de teste | Senha de teste |

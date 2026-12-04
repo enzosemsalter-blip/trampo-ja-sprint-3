@@ -15,7 +15,8 @@ import unicodedata
 from urllib.parse import urlsplit
 
 BASE = Path(__file__).resolve().parent
-DATABASE = Path(os.environ.get("TRAMPOJA_DB", BASE / "trampo-ja.sqlite3"))
+DATABASE_DIR = Path("/tmp") if os.environ.get("VERCEL") == "1" else BASE
+DATABASE = Path(os.environ.get("TRAMPOJA_DB", DATABASE_DIR / "trampo-ja.sqlite3"))
 TYPES = ("Alimentação e eventos", "Limpeza e serviços gerais", "Logística",
          "Atendimento e vendas", "Outros")
 # Pontos de referência aproximados dos bairros.
@@ -295,21 +296,19 @@ def require(user, *roles):
         raise ApiError(403, "Acesse com um perfil autorizado para continuar.")
 
 
-class Handler(BaseHTTPRequestHandler):
-    server_version = "TrampoJa"
-
+class TrampoJaRequests:
     def send_bytes(self, status, content, mime, cookie=None):
-        self.send_response(status)
-        self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(content)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
+        headers = [
+            ("Content-Type", mime),
+            ("Content-Length", str(len(content))),
+            ("Cache-Control", "no-store"),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Content-Security-Policy",
+             "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"),
+        ]
         if cookie:
-            self.send_header("Set-Cookie", cookie)
-        self.end_headers()
-        self.wfile.write(content)
+            headers.append(("Set-Cookie", cookie))
+        self.respond(status, headers, content)
 
     def send_json(self, status, payload, cookie=None):
         self.send_bytes(status, json.dumps(payload, ensure_ascii=False).encode(),
@@ -603,6 +602,17 @@ class Handler(BaseHTTPRequestHandler):
             values += address
         self.update_vacancy(db, user, vacancy_id, changes, values)
         return vacancy_id
+
+
+class Handler(TrampoJaRequests, BaseHTTPRequestHandler):
+    server_version = "TrampoJa"
+
+    def respond(self, status, headers, content):
+        self.send_response(status)
+        for name, value in headers:
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(content)
 
 
 if __name__ == "__main__":
