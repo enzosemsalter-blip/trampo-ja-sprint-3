@@ -1030,3 +1030,97 @@ footer {
     display: none;
   }
 }
+
+/* Kinetic & Mobbin-inspired Interactive Enhancements */
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+.hero-vortex {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.hero-inner,
+.photo-credit {
+  position: relative;
+  z-index: 2;
+}
+.photo-credit {
+  position: absolute;
+}
+.search .city select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 18px;
+}
+.magnetic-wrap {
+  display: inline-flex;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.role-squircle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  vertical-align: middle;
+  margin-inline: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+}
+.role-squircle:hover {
+  transform: translateY(-3px) scale(1.08) rotate(-3deg);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24);
+}
+.role-squircle:active {
+  transform: scale(0.95);
+}
+.job-bottom button svg {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.job:hover .job-bottom button svg {
+  transform: translate(2px, -2px);
+}
+.kinetic-wordmark {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  font-size: clamp(38px, 10.5vw, 132px);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 0.94;
+  padding-block: 38px 20px;
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  overflow: hidden;
+  color: var(--ink);
+}
+.kw-char {
+  display: inline-block;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+  will-change: transform;
+}
+.kw-char.is-accent {
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .search .magnetic-wrap {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .search .magnetic-wrap .search-button {
+    width: 100%;
+  }
+  .role-squircle {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+}

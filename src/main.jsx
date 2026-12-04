@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { KineticWordmark } from "./components/KineticPrimitives";
 import {
   ThemeProvider,
   createTheme,
@@ -341,13 +342,16 @@ function App() {
         {view}
       </main>
       <footer>
-        <div className="shell footer-inner">
-          <Brand />
-          <span>São Paulo e Guarulhos</span>
-          <nav>
-            <a href="#faq">Ajuda</a>
-            <a href="#entrar/administrador">Administração</a>
-          </nav>
+        <div className="shell">
+          <KineticWordmark text="trampojá." />
+          <div className="footer-inner">
+            <Brand />
+            <span>São Paulo e Guarulhos</span>
+            <nav>
+              <a href="#faq">Ajuda</a>
+              <a href="#entrar/administrador">Administração</a>
+            </nav>
+          </div>
         </div>
       </footer>
       <Drawer anchor="right" open={drawer} onClose={() => setDrawer(false)}>

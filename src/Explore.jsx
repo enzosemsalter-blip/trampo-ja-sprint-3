@@ -30,6 +30,11 @@ import {
 } from "lucide-react";
 import SpotlightCard from "./components/SpotlightCard";
 import {
+  ParticleVortexCanvas,
+  MagneticWrap,
+  InteractiveRoleSquircle,
+} from "./components/KineticPrimitives";
+import {
   useData,
   Feedback,
   Field,
@@ -217,6 +222,20 @@ export default function Explore({ session, id, home }) {
     }
   });
   const results = useRef(null);
+  const heroRef = useRef(null);
+  const [phIndex, setPhIndex] = useState(0);
+  const placeholders = [
+    "Garçom para evento",
+    "Auxiliar de estoque",
+    "Diarista em Guarulhos",
+    "Recepcionista em SP",
+  ];
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setPhIndex((prev) => (prev + 1) % placeholders.length);
+    }, 3200);
+    return () => window.clearInterval(id);
+  }, []);
   const scroll = () =>
     results.current?.scrollIntoView({
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -284,7 +303,7 @@ export default function Explore({ session, id, home }) {
         <Search size={20} />
         <input
           aria-label="Buscar por vaga ou palavra-chave"
-          placeholder="Cargo ou palavra-chave"
+          placeholder={placeholders[phIndex]}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -303,22 +322,34 @@ export default function Explore({ session, id, home }) {
         </select>
         <ChevronDown size={14} />
       </label>
-      <button className="search-button">
-        Buscar vagas <ArrowRight size={17} />
-      </button>
+      <MagneticWrap>
+        <button className="search-button">
+          Buscar vagas <ArrowRight size={17} />
+        </button>
+      </MagneticWrap>
     </form>
   );
   return (
     <>
       {home ? (
-        <section className="hero">
+        <section className="hero" ref={heroRef}>
           <div className="photo" />
+          <ParticleVortexCanvas containerRef={heroRef} className="hero-vortex" />
           <div className="hero-inner">
             <div className="local">
               <i /> São Paulo e Guarulhos
             </div>
             <h1>
-              Seu próximo
+              Seu próximo{" "}
+              <InteractiveRoleSquircle
+                initialIndex={0}
+                onSelectRole={(label) => {
+                  const idx = categoryNames.indexOf(label);
+                  if (idx !== -1 && tipos[idx]) {
+                    setCat(tipos[idx]);
+                  }
+                }}
+              />
               <br />
               <em>trampo</em> começa aqui.
             </h1>
