@@ -55,5 +55,7 @@ CREATE TABLE IF NOT EXISTS atividade (
     acao TEXT NOT NULL,
     perfil TEXT NOT NULL,
     recurso TEXT NOT NULL,
+    autor_id INTEGER,
+    detalhe TEXT,
     data TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

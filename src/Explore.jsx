@@ -7,8 +7,6 @@ import {
   DialogContent,
   DialogActions,
   Alert,
-  MenuItem,
-  TextField,
   Tooltip,
 } from "@mui/material";
 import {
@@ -25,10 +23,8 @@ import {
   Sparkles,
   Shapes,
   LocateFixed,
-  X,
   BriefcaseBusiness,
   Building2,
-  Navigation,
   ChevronDown,
   RotateCcw,
 } from "lucide-react";

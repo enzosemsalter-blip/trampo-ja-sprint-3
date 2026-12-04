@@ -36,4 +36,4 @@ Acesse **Administração** no rodapé, selecione **Administrador** e use `painel
 | Empresa | empresa@example.test | EmpresaDemo2026! |
 | Freelancer | freelancer@example.test | FreelaDemo2026! |
 
-O painel consulta os últimos 100 eventos a cada cinco segundos. Registra cadastros, entradas e saídas, publicações, candidaturas, edições, alterações de status e de pagamentos simulados na mesma transação da operação. As abas Vagas e Contas permitem gerenciar os registros e exportar CSV. A área da empresa restringe as candidaturas aos anúncios daquela conta.
+O painel consulta os últimos 100 eventos a cada cinco segundos e permite navegar pelo histórico anterior. Registra cadastros, entradas e saídas, publicações, candidaturas, edições, alterações de status e de pagamentos simulados na mesma transação da operação. As abas Vagas e Contas permitem gerenciar os registros e exportar CSV. A área da empresa restringe as candidaturas aos anúncios daquela conta.

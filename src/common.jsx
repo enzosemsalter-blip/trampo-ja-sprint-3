@@ -65,7 +65,11 @@ export function useData(path, interval = 0) {
         if (!controller.signal.aborted) set({ path, data, time: new Date() });
       } catch (error) {
         if (!controller.signal.aborted)
-          set((old) => ({ ...old, path, error: error.message }));
+          set((old) => ({
+            ...(old.path === path ? old : {}),
+            path,
+            error: error.message,
+          }));
       } finally {
         if (interval && !controller.signal.aborted)
           timer = setTimeout(fetchData, interval);

@@ -17,8 +17,7 @@ import unicodedata
 from urllib.parse import urlsplit
 
 BASE = Path(__file__).resolve().parent
-DATABASE_DIR = Path("/tmp") if os.environ.get("VERCEL") == "1" else BASE
-DATABASE = Path(os.environ.get("TRAMPOJA_DB", DATABASE_DIR / "trampo-ja.sqlite3"))
+DATABASE = Path(os.environ.get("TRAMPOJA_DB", BASE / "trampo-ja.sqlite3"))
 TYPES = ("Alimentação e eventos", "Limpeza e serviços gerais", "Logística",
          "Atendimento e vendas", "Outros")
 # Pontos de referência aproximados dos bairros.
@@ -149,7 +148,14 @@ def init_database(db):
         user_columns = {column["name"] for column in db.execute("PRAGMA table_info(usuarios)")}
         if "documento_hash" not in user_columns:
             db.execute("ALTER TABLE usuarios ADD COLUMN documento_hash TEXT")
-        db.execute("PRAGMA user_version = 4")
+    if version < 5:
+        audit_columns = {column["name"] for column in db.execute("PRAGMA table_info(atividade)")}
+        if "autor_id" not in audit_columns:
+            db.execute("ALTER TABLE atividade ADD COLUMN autor_id INTEGER")
+        if "detalhe" not in audit_columns:
+            db.execute("ALTER TABLE atividade ADD COLUMN detalhe TEXT")
+        db.execute("PRAGMA user_version = 5")
+
 
 def seed_example_catalog(db, version, fresh_demo, columns):
     owner_id = db.execute("SELECT id FROM usuarios WHERE email = ?",
@@ -371,22 +377,25 @@ class TrampoJaRequests:
             for attempt in range(4):
                 with closing(connect()) as db:
                     revision = None
+                    migrated = False
                     if CLOUD:
                         content, revision = storage.read_snapshot()
                         if content:
                             db.deserialize(content)
-                        else:
-                            init_database(db)
+                        if db.execute("PRAGMA user_version").fetchone()[0] < 5:
+                            with db:
+                                init_database(db)
+                            migrated = True
                     with db:
                         user = self.user(db)
                         if read_payload:
                             before = db.total_changes
                             payload, cookie = self.write_api(db, path, data, user)
                             if db.total_changes > before:
-                                self.audit(db, path, payload, user)
+                                self.audit(db, path, data, payload, user)
                         else:
                             payload, cookie = self.read_api(db, path, user), None
-                    if CLOUD and (read_payload or revision is None):
+                    if CLOUD and (read_payload or migrated):
                         try:
                             storage.save_snapshot(db.serialize(), revision)
                         except storage.RevisionConflict:
@@ -401,7 +410,7 @@ class TrampoJaRequests:
             self.log_error("Erro do banco: %s", err)
             self.send_json(500, {"erro": "O banco de dados está indisponível. Tente novamente."})
 
-    def audit(self, db, path, payload, user):
+    def audit(self, db, path, data, payload, user):
         actions = {"/api/login": "Login realizado", "/api/sair": "Sessão encerrada",
                    "/api/cadastro": "Cadastro realizado", "/api/usuarios": "Conta criada",
                    "/api/vagas": "Vaga publicada"}
@@ -416,8 +425,24 @@ class TrampoJaRequests:
             else:
                 action = "Vaga atualizada"
         actor = user or payload.get("usuario")
-        db.execute("INSERT INTO atividade (acao, perfil, recurso) VALUES (?, ?, ?)",
-                   (action, actor["tipo_perfil"] if actor else "Visitante", path))
+        parts = path.strip("/").split("/")
+        target_id = parts[2] if len(parts) > 2 else payload.get("id")
+        detail = None
+        if parts[1] == "vagas" and target_id:
+            detail = f"Vaga #{target_id}"
+        elif parts[1] == "candidaturas" and target_id:
+            detail = f"Candidatura #{target_id}"
+        elif parts[1] in ("usuarios", "cadastro"):
+            target_id = target_id or payload["usuario"]["id"]
+            detail = f"Conta #{target_id}"
+        state = data.get("status_vaga") or data.get("status_pagamento") or data.get("status")
+        if detail and isinstance(state, str) and parts[-1] in ("status", "pagamento"):
+            detail += f" · {state}"
+        db.execute("""INSERT INTO atividade (acao, perfil, recurso, autor_id, detalhe)
+                      VALUES (?, ?, ?, ?, ?)""",
+                   (action, actor["tipo_perfil"] if actor else "Visitante", path,
+                    actor["id"] if actor else None, detail))
+
 
     def read_api(self, db, path, user):
         if path == "/api/sessao":
@@ -453,9 +478,13 @@ class TrampoJaRequests:
                    WHERE v.contratante_id = ? OR ? = 'Admin' ORDER BY v.id DESC""",
                 (user["id"], user["tipo_perfil"])),
                 "candidatos": self.applicants(db, user)}
-        if path == "/api/atividade":
+        history = re.fullmatch(r"/api/atividade(?:/([1-9][0-9]{0,17}))?", path)
+        if history:
             require(user, "Admin")
-            return {"eventos": rows(db, "SELECT * FROM atividade ORDER BY id DESC LIMIT 100"),
+            cursor = int(history[1]) if history[1] else None
+            events = rows(db, """SELECT * FROM atividade WHERE ? IS NULL OR id < ?
+                                 ORDER BY id DESC LIMIT 101""", (cursor, cursor))
+            return {"eventos": events[:100], "mais": len(events) > 100,
                     "total": db.execute("SELECT COUNT(*) FROM atividade").fetchone()[0]}
         if path == "/api/painel":
             require(user, "Admin")

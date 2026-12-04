@@ -1,15 +1,6 @@
-import React from "react";
-import { Button, Alert, Chip } from "@mui/material";
-import {
-  Activity,
-  ArrowUpRight,
-  CheckCircle2,
-  Download,
-  Users,
-  BriefcaseBusiness,
-  Clock,
-  RefreshCw,
-} from "lucide-react";
+import React, { useState } from "react";
+import { Button, Alert } from "@mui/material";
+import { Activity, Download, Users, BriefcaseBusiness } from "lucide-react";
 import {
   useData,
   useAction,
@@ -71,10 +62,12 @@ function exportCSV(cols, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function Dashboard({ admin, section }) {
+  const [cursor, setCursor] = useState(null);
+  const eventPath = cursor ? "atividade/" + cursor : "atividade";
   const resource = useData(admin ? "painel" : "minhas-vagas", 15000),
     events = useData(
-      admin && (!section || section === "atividade") ? "atividade" : null,
-      5000,
+      admin && (!section || section === "atividade") ? eventPath : null,
+      cursor ? 0 : 5000,
     );
   const a = useAction(),
     data = resource.data;
@@ -220,10 +213,14 @@ export function Dashboard({ admin, section }) {
         ) : admin && tab === "atividade" ? (
           <>
             <div className="section-head">
-              <h2>Últimos eventos</h2>
+              <h2>{cursor ? "Histórico de eventos" : "Últimos eventos"}</h2>
               <span className="live">
                 <i />
-                {events.error ? "Conexão interrompida" : "Atualiza a cada 5 s"}
+                {events.error
+                  ? "Conexão interrompida"
+                  : cursor
+                    ? "Histórico"
+                    : "Atualiza a cada 5 s"}
               </span>
             </div>
             <Feedback resource={events} />
@@ -241,12 +238,28 @@ export function Dashboard({ admin, section }) {
                     <div>
                       <strong>{e.acao}</strong>
                       <small>
-                        {labels[e.perfil] || e.perfil} · {e.recurso}
+                        {labels[e.perfil] || e.perfil}
+                        {e.autor_id ? " #" + e.autor_id : ""}
+                        {e.detalhe ? " · " + e.detalhe : ""}
                       </small>
                     </div>
                     <time>{utcTime(e.data)}</time>
                   </div>
                 ))}
+                <div className="actions">
+                  {cursor && (
+                    <Button onClick={() => setCursor(null)}>
+                      Voltar ao vivo
+                    </Button>
+                  )}
+                  {events.data.mais && (
+                    <Button
+                      onClick={() => setCursor(events.data.eventos.at(-1).id)}
+                    >
+                      Eventos anteriores
+                    </Button>
+                  )}
+                </div>
                 {!events.data.eventos.length && (
                   <div className="empty">
                     Aguardando a primeira movimentação.
