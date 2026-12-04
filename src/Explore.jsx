@@ -115,8 +115,6 @@ function JobCard({ job, index, saved, toggle, open, km }) {
         borderGlow={0.75}
         className="job"
         proximity={40}
-        data-cursor="view"
-        data-cursor-label="Ver"
       >
         <div className="job-top">
           <div className={"job-icon " + (colors[index] || "sand")}>
@@ -597,8 +595,6 @@ export default function Explore({ session, id, home }) {
                   className="telemetry-card is-clickable"
                   proximity={30}
                   onClick={() => telemetry.topJob && go("buscar/" + telemetry.topJob.id)}
-                  data-cursor="view"
-                  data-cursor-label="Abrir"
                 >
                   <div className="telemetry-head">
                     <span className="telemetry-icon sand">

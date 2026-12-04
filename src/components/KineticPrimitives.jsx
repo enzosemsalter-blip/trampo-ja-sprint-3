@@ -53,132 +53,6 @@ export function ToastHost() {
 }
 
 /**
- * Ambient spring-damped cursor halo for fine pointers (desktop only).
- * Mutates DOM refs directly inside rAF for zero React re-renders.
- */
-export function CursorField() {
-  const ringRef = useRef(null);
-  const dotRef = useRef(null);
-  const labelRef = useRef(null);
-  const reduced = useReducedMotion();
-
-  useEffect(() => {
-    if (reduced) return;
-    const fine = window.matchMedia?.("(pointer: fine) and (hover: hover)");
-    if (!fine?.matches) return;
-
-    const ring = ringRef.current;
-    const dot = dotRef.current;
-    const label = labelRef.current;
-    if (!ring || !dot || !label) return;
-
-    const state = {
-      tx: -100,
-      ty: -100,
-      rx: -100,
-      ry: -100,
-      visible: false,
-      mode: "default",
-      text: "",
-      pressed: false,
-    };
-    let raf = 0;
-
-    const applyMode = (mode, text) => {
-      if (state.mode === mode && state.text === text) return;
-      state.mode = mode;
-      state.text = text;
-      ring.dataset.mode = mode;
-      dot.dataset.mode = mode;
-      label.textContent = text;
-    };
-
-    const tick = () => {
-      raf = 0;
-      const dx = state.tx - state.rx;
-      const dy = state.ty - state.ry;
-      state.rx += dx * 0.18;
-      state.ry += dy * 0.18;
-      const scale = state.pressed ? 0.86 : 1;
-      ring.style.transform = `translate3d(${state.rx.toFixed(1)}px, ${state.ry.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale})`;
-      dot.style.transform = `translate3d(${state.tx.toFixed(1)}px, ${state.ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
-      if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
-        raf = window.requestAnimationFrame(tick);
-      }
-    };
-
-    const wake = () => {
-      if (!raf) raf = window.requestAnimationFrame(tick);
-    };
-
-    const onMove = (e) => {
-      state.tx = e.clientX;
-      state.ty = e.clientY;
-      if (!state.visible) {
-        state.visible = true;
-        state.rx = e.clientX;
-        state.ry = e.clientY;
-        ring.style.opacity = "1";
-        dot.style.opacity = "1";
-      }
-      const target = e.target instanceof Element ? e.target : null;
-      const custom = target?.closest("[data-cursor]");
-      if (custom) {
-        const mode = custom.getAttribute("data-cursor") || "interactive";
-        const text = custom.getAttribute("data-cursor-label") || "";
-        applyMode(mode, text);
-      } else if (target?.closest("input, textarea, select")) {
-        applyMode("input", "");
-      } else if (target?.closest("a, button, [role='button'], summary")) {
-        applyMode("interactive", "");
-      } else {
-        applyMode("default", "");
-      }
-      wake();
-    };
-
-    const onLeave = () => {
-      state.visible = false;
-      ring.style.opacity = "0";
-      dot.style.opacity = "0";
-    };
-
-    const onDown = () => {
-      state.pressed = true;
-      wake();
-    };
-
-    const onUp = () => {
-      state.pressed = false;
-      wake();
-    };
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("pointerleave", onLeave);
-    window.addEventListener("pointerdown", onDown, { passive: true });
-    window.addEventListener("pointerup", onUp, { passive: true });
-
-    return () => {
-      if (raf) window.cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", onMove);
-      document.removeEventListener("pointerleave", onLeave);
-      window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [reduced]);
-
-  if (reduced) return null;
-  return (
-    <>
-      <div ref={ringRef} className="cursor-ring" aria-hidden="true">
-        <span ref={labelRef} className="cursor-label" />
-      </div>
-      <div ref={dotRef} className="cursor-dot" aria-hidden="true" />
-    </>
-  );
-}
-
-/**
  * GPU-accelerated top reading progress rail.
  */
 export function ScrollProgressRail() {
@@ -220,10 +94,11 @@ export function ScrollProgressRail() {
 }
 
 /**
- * Antigravity-inspired 60fps orbital particle vortex canvas with velocity streaks,
- * cursor gravity well, click ripple shockwaves, and offscreen auto-pause.
+ * Antigravity-inspired 60fps orbital particle vortex canvas.
+ * Continuously orbits fixed around the center of the orange "trampo" headline word
+ * (does not drift with mouse hover) and pulses with a shockwave ripple on click.
  */
-export function ParticleVortexCanvas({ containerRef, className = "", density = 175 }) {
+export function ParticleVortexCanvas({ containerRef, className = "", density = 155 }) {
   const canvasRef = useRef(null);
   const reduced = useReducedMotion();
 
@@ -253,36 +128,17 @@ export function ParticleVortexCanvas({ containerRef, className = "", density = 1
 
     const dashes = Array.from({ length: density }, (_, i) => ({
       angle: Math.random() * Math.PI * 2,
-      ring: 0.18 + Math.pow(Math.random(), 0.72) * 0.7,
-      speed: (0.00075 + Math.random() * 0.0013) * (i % 2 === 0 ? 1 : 0.72),
+      ring: 0.24 + Math.pow(Math.random(), 0.72) * 0.66,
+      speed: (0.0008 + Math.random() * 0.0013) * (i % 2 === 0 ? 1 : 0.72),
       len: 4 + Math.random() * 6.5,
       thick: 1.35 + Math.random() * 1.15,
       wobble: Math.random() * Math.PI * 2,
       kick: 0,
     }));
 
-    const ptr = { tx: 0.64, ty: 0.48, cx: 0.64, cy: 0.48, vx: 0, vy: 0, speed: 0 };
     const ripples = [];
     let rafId = 0;
     let visible = true;
-
-    const onMove = (e) => {
-      const r = host.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const nx = Math.min(0.9, Math.max(0.1, (e.clientX - r.left) / r.width));
-      const ny = Math.min(0.88, Math.max(0.12, (e.clientY - r.top) / r.height));
-      ptr.vx = nx - ptr.tx;
-      ptr.vy = ny - ptr.ty;
-      ptr.speed = Math.min(1, Math.hypot(ptr.vx, ptr.vy) * 14);
-      ptr.tx = nx;
-      ptr.ty = ny;
-    };
-
-    const onLeave = () => {
-      ptr.tx = 0.64;
-      ptr.ty = 0.48;
-      ptr.speed = 0;
-    };
 
     const onClick = (e) => {
       if (reduced) return;
@@ -292,15 +148,13 @@ export function ParticleVortexCanvas({ containerRef, className = "", density = 1
         x: e.clientX - r.left,
         y: e.clientY - r.top,
         radius: 12,
-        alpha: 0.42,
+        alpha: 0.48,
       });
       for (let i = 0; i < dashes.length; i++) {
-        dashes[i].kick = Math.min(26, dashes[i].kick + 10 + Math.random() * 14);
+        dashes[i].kick = Math.min(28, dashes[i].kick + 11 + Math.random() * 15);
       }
     };
 
-    host.addEventListener("pointermove", onMove, { passive: true });
-    host.addEventListener("pointerleave", onLeave);
     host.addEventListener("pointerdown", onClick, { passive: true });
 
     const draw = (now = 0) => {
@@ -317,24 +171,26 @@ export function ParticleVortexCanvas({ containerRef, className = "", density = 1
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      ptr.cx += (ptr.tx - ptr.cx) * 0.065;
-      ptr.cy += (ptr.ty - ptr.cy) * 0.065;
-      ptr.speed *= 0.92;
-
-      const fx = ptr.cx * w;
-      const fy = ptr.cy * h;
-      const baseR = Math.min(w, h) * 0.9;
+      const em = host.querySelector("h1 em");
+      const emRect = em?.getBoundingClientRect();
+      const fx =
+        emRect && emRect.width
+          ? emRect.left - rect.left + emRect.width * 0.5
+          : w * 0.18;
+      const fy =
+        emRect && emRect.height
+          ? emRect.top - rect.top + emRect.height * 0.5
+          : h * 0.44;
+      const baseR = Math.min(w * 0.34, h * 0.72);
       const t = now * 0.001;
 
-      // Subtle warm glow centered on orbital focal point
-      const glow = ctx.createRadialGradient(fx, fy, 8, fx, fy, baseR * 0.52);
+      const glow = ctx.createRadialGradient(fx, fy, 8, fx, fy, baseR * 0.8);
       glow.addColorStop(0, "rgba(255, 161, 106, 0.14)");
       glow.addColorStop(0.55, "rgba(143, 198, 168, 0.05)");
       glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
-      // Expand and fade click shockwave ripples
       for (let r = ripples.length - 1; r >= 0; r--) {
         const rp = ripples[r];
         rp.radius += 7.5;
@@ -345,7 +201,7 @@ export function ParticleVortexCanvas({ containerRef, className = "", density = 1
         }
         ctx.save();
         ctx.strokeStyle = `rgba(255, 174, 122, ${rp.alpha.toFixed(3)})`;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
         ctx.stroke();
@@ -355,20 +211,26 @@ export function ParticleVortexCanvas({ containerRef, className = "", density = 1
       for (let i = 0; i < dashes.length; i++) {
         const p = dashes[i];
         if (!reduced) {
-          p.angle += p.speed * (1 + ptr.speed * 1.4);
+          p.angle += p.speed;
           p.kick *= 0.92;
         }
-        const rad = p.ring * baseR + Math.sin(t + p.wobble) * 6 + p.kick;
-        const px = fx + Math.cos(p.angle) * rad * 1.18;
-        const py = fy + Math.sin(p.angle) * rad * 0.82;
-        if (px < -20 || px > w + 20 || py < -20 || py > h + 20) continue;
+        const rad = p.ring * baseR + Math.sin(t + p.wobble) * 5 + p.kick;
+        const px = fx + Math.cos(p.angle) * rad;
+        const py = fy + Math.sin(p.angle) * rad;
+        const fadeRight =
+          px > w * 0.44 ? Math.max(0, 1 - (px - w * 0.44) / (w * 0.14)) : 1;
+        if (fadeRight <= 0.02 || px < -20 || px > w + 20 || py < -20 || py > h + 20)
+          continue;
 
-        const stretch = 1 + ptr.speed * 0.9 + p.kick * 0.03;
+        const stretch = 1 + p.kick * 0.03;
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(p.angle + Math.PI * 0.5);
-        ctx.globalAlpha = Math.min(0.88, 0.28 + p.ring * 0.45 + p.kick * 0.01);
-        ctx.strokeStyle = mix((p.angle / (Math.PI * 2) + ptr.cx * 0.38) % 1);
+        ctx.globalAlpha = Math.min(
+          0.88,
+          (0.3 + p.ring * 0.48 + p.kick * 0.01) * fadeRight,
+        );
+        ctx.strokeStyle = mix((p.angle / (Math.PI * 2) + 0.12) % 1);
         ctx.lineWidth = p.thick;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -407,8 +269,6 @@ export function ParticleVortexCanvas({ containerRef, className = "", density = 1
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       observer.disconnect();
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerleave", onLeave);
       host.removeEventListener("pointerdown", onClick);
       window.removeEventListener("resize", onResize);
     };
@@ -605,7 +465,6 @@ export function InteractiveRoleSquircle({ initialIndex = 0, onSelectRole }) {
       onClick={handleClick}
       title={`Área: ${item.label} (clique para alternar)`}
       aria-label={`Alternar área: ${item.label}`}
-      data-cursor="interactive"
     >
       <Icon size={20} strokeWidth={2.15} />
     </button>

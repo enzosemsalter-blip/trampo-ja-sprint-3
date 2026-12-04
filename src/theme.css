@@ -100,90 +100,6 @@ p {
   margin-inline: auto;
 }
 
-/* Global Interactive Cursor Halo (desktop fine pointer only) */
-.cursor-ring,
-.cursor-dot {
-  position: fixed;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0;
-  will-change: transform, width, height, opacity;
-}
-
-.cursor-ring {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(196, 79, 39, 0.42);
-  background: rgba(196, 79, 39, 0.04);
-  display: grid;
-  place-items: center;
-  transition:
-    width 220ms var(--ease-out),
-    height 220ms var(--ease-out),
-    background-color 220ms ease,
-    border-color 220ms ease,
-    opacity 220ms ease;
-}
-
-.cursor-ring[data-mode="interactive"] {
-  width: 40px;
-  height: 40px;
-  border-color: rgba(196, 79, 39, 0.72);
-  background: rgba(255, 135, 81, 0.09);
-}
-
-.cursor-ring[data-mode="view"] {
-  width: 58px;
-  height: 58px;
-  border-color: rgba(26, 33, 27, 0.9);
-  background: rgba(26, 33, 27, 0.92);
-  box-shadow: 0 10px 24px rgba(18, 28, 22, 0.25);
-}
-
-.cursor-ring[data-mode="input"] {
-  width: 14px;
-  height: 26px;
-  border-radius: 6px;
-  border-color: rgba(196, 79, 39, 0.6);
-}
-
-.cursor-label {
-  font-size: 11px;
-  font-weight: 760;
-  letter-spacing: 0.02em;
-  color: #fff;
-  opacity: 0;
-  transform: scale(0.8);
-  transition: opacity 160ms ease, transform 180ms var(--ease-out);
-}
-
-.cursor-ring[data-mode="view"] .cursor-label {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.cursor-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  transition: opacity 160ms ease, transform 80ms linear;
-}
-
-.cursor-dot[data-mode="view"] {
-  opacity: 0 !important;
-}
-
-@media (hover: none), (pointer: coarse) {
-  .cursor-ring,
-  .cursor-dot {
-    display: none !important;
-  }
-}
-
 /* Scroll Progress Rail */
 .scroll-rail {
   position: absolute;
@@ -2158,7 +2074,16 @@ small {
   box-shadow: 0 2px 10px rgba(24, 34, 27, 0.03);
 }
 
-.metric-card span {
+.metric-card .telemetry-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.metric-card > div > span {
   display: block;
   font-size: 12px;
   color: var(--muted);
@@ -2696,8 +2621,6 @@ footer {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .cursor-ring,
-  .cursor-dot,
   .spotlight-card__edge,
   .spotlight-card__light {
     display: none !important;

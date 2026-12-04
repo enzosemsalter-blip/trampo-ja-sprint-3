@@ -33,7 +33,6 @@ import "@fontsource-variable/manrope";
 import SpotlightCard from "./components/SpotlightCard";
 import CommandPalette from "./components/CommandPalette";
 import {
-  CursorField,
   ScrollProgressRail,
   ToastHost,
   KineticWordmark,
@@ -549,7 +548,6 @@ function App() {
 
   return (
     <>
-      <CursorField />
       <ToastHost />
       <CommandPalette
         open={cmdOpen}
