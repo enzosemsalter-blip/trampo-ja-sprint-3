@@ -1875,6 +1875,8 @@ small {
 .sim-badge {
   display: inline-flex;
   align-items: center;
+  width: fit-content;
+  justify-self: start;
   gap: 6px;
   padding: 5px 11px;
   border-radius: 999px;
@@ -2642,6 +2644,29 @@ footer {
   .jobs,
   .metrics {
     grid-template-columns: 1fr;
+  }
+  .local {
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    padding: 5px 10px;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .search {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .search label {
+    padding: 9px 10px;
+  }
+  .search .city {
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+    padding-left: 10px;
+  }
+  .search input,
+  .search select {
+    font-size: 13.5px;
   }
   .hero h1 {
     letter-spacing: -0.062em;
