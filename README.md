@@ -1,37 +1,39 @@
 # Trampo Já
 
-O Trampo Já conecta freelancers e empresas em São Paulo capital e Guarulhos. O site tem quatro telas públicas: Buscar vagas, Como funciona, Anunciar e Cadastro.
+Plataforma demonstrativa de vagas por diária em São Paulo e Guarulhos. Freelancers encontram vagas e acompanham candidaturas. Empresas publicam anúncios e consultam os candidatos. O painel administrativo acompanha as movimentações da plataforma.
 
-## Abrir o projeto
+[Site publicado](https://trampo-ja-alpha.vercel.app) · [Painel administrativo](https://trampo-ja-alpha.vercel.app/#painel)
 
-Na pasta do repositório, execute `python3 app.py` em Linux ou macOS, ou `py app.py` no Windows. Abra [http://127.0.0.1:8000](http://127.0.0.1:8000). Use Python 3.10 ou superior. O projeto usa a biblioteca padrão e cria o banco SQLite `trampo-ja.sqlite3` na primeira execução. Para encerrar, pressione `Ctrl+C`.
+## Executar localmente
 
-Para testar com outro banco, configure a variável de ambiente `TRAMPOJA_DB` com o caminho de um arquivo SQLite antes de iniciar o servidor. O SQLite mantém os cadastros, os anúncios e as candidaturas entre execuções.
+Use Node.js 22.12+ e Python 3.11+. Na raiz do projeto:
 
-## Deploy na Vercel
+```sh
+npm ci
+npm run build
+python3 app.py
+```
 
-Conecte este repositório ao projeto da Vercel e mantenha **Root Directory** na raiz do repositório. O arquivo `vercel.json` encaminha a página inicial, os arquivos estáticos e a API para o ponto de entrada Python `wsgi.py`.
+Abra http://127.0.0.1:8000. Para editar a interface com recarga automática, mantenha a API na porta 8000 e rode `npm run dev` em outro terminal. O banco SQLite local fica em `trampo-ja.sqlite3`. Para usar outro arquivo, defina `TRAMPOJA_DB`.
 
-O deploy serve como demonstração. O SQLite fica em `/tmp` na Vercel. Cadastros, vagas, candidaturas e sessões podem desaparecer entre instâncias ou após um novo deploy. Use apenas dados fictícios. Para armazenar dados reais, é necessário um banco persistente e contas administrativas com credenciais próprias.
+## Interface
 
-## Demonstrar o projeto
+A interface usa React, Material UI, o SpotlightCard do React Bits, ícones Lucide e a fonte Manrope. Os filtros incluem cidade, bairro, categoria, diária mínima e distância aproximada. A localização do dispositivo e as vagas salvas ficam no navegador. Os anúncios iniciais identificados como exemplos e os pagamentos simulados fazem parte da demonstração. Use dados fictícios.
 
-| Perfil | E-mail de teste | Senha de teste |
+- [Material UI](https://mui.com/material-ui/)
+- [SpotlightCard e licença](src/components/REACT-BITS-LICENSE.md) · [React Bits](https://reactbits.dev/components/spotlight-card)
+- [Fotografia de São Paulo via Unsplash](https://images.unsplash.com/photo-1543059080-f9b1272213d5)
+
+## Dados e painel na Vercel
+
+O GitHub dispara o deploy de `main`. A Vercel compila a interface com Vite e encaminha `/api/*` à aplicação Python. A API mantém o banco SQLite em um Blob **privado** conectado ao projeto, usando `BLOB_READ_WRITE_TOKEN` somente no servidor. Cada consulta lê a versão atual na origem. As gravações usam o ETag da versão lida e repetem a transação em caso de conflito confirmado. Produção e preview usam arquivos distintos. O custo de cada operação cresce com o tamanho do banco. Esse modelo atende uma demonstração pequena.
+
+Acesse **Administração** no rodapé, selecione **Administrador** e use `painel@example.test`. A senha de produção está na variável `TRAMPOJA_ADMIN_PASSWORD` do projeto. Para alterá-la, edite a configuração na Vercel e faça um novo deploy. As senhas públicas da tabela abaixo funcionam apenas no ambiente local.
+
+| Perfil local | E-mail | Senha |
 | --- | --- | --- |
-| Administrador | `painel@example.test` | `PainelDemo2026!` |
-| Empresa | `empresa@example.test` | `EmpresaDemo2026!` |
-| Freelancer | `freelancer@example.test` | `FreelaDemo2026!` |
+| Administrador | painel@example.test | PainelDemo2026! |
+| Empresa | empresa@example.test | EmpresaDemo2026! |
+| Freelancer | freelancer@example.test | FreelaDemo2026! |
 
-Para usar o login administrativo de teste, escolha **Entrar → Administrador**. Use **Painel administrativo → Contas → Criar conta** para cadastrar outro administrador.
-
-1. Como visitante, explore a busca e a prévia de Anunciar. Em **Como funciona**, execute a simulação do pagamento retido até a confirmação das duas partes. Essa simulação é independente das candidaturas salvas e usa valores fictícios.
-2. Entre como **Empresa** e use **Anunciar** para publicar uma vaga em São Paulo ou Guarulhos. Preencha cidade, bairro, rua ou avenida e número. CEP e complemento são opcionais. Acesse **Meus anúncios e candidaturas** pelo menu superior da empresa.
-3. Saia e entre como **Freelancer**. Encontre a vaga combinando categoria, cidade e bairro. Envie a candidatura e acompanhe o registro em **Minhas candidaturas**.
-4. Volte à conta da **Empresa**, abra **Meus anúncios** e selecione **Ver** para consultar os dados fictícios da candidatura.
-5. Entre como **Administrador** e abra **Painel administrativo → Vagas**. Na coluna **Status**, escolha **Ativa** ou **Arquivada** e clique em **Salvar status**. Em **Contas**, crie perfis de empresa, freelancer e administrador ou controle a situação das contas de empresas e freelancers. Abra as candidaturas de uma vaga para registrar a retenção e a liberação simuladas. O estado fica salvo no SQLite e pode ser consultado pelos envolvidos.
-
-Os quadros de **Como funciona** abrem o formulário de cadastro no perfil escolhido. Novos cadastros solicitam CPF para freelancers e CNPJ para empresas. A validação confere o formato e os dígitos verificadores. Use documentos de teste.
-
-Em **Buscar vagas**, abra **Filtrar por distância aproximada** e clique em **Usar minha localização**. O navegador solicita permissão e ordena os resultados pela proximidade. Para limitar a busca, escolha uma distância máxima. O recurso funciona em HTTPS ou no endereço local do projeto. Também é possível escolher um bairro de referência manualmente.
-
-O cálculo ocorre no navegador e usa pontos aproximados dos bairros. Em vagas com endereço completo, **Ver no mapa** abre a busca pelo endereço. Vagas sem coordenadas seguem disponíveis nos outros filtros. As vagas iniciais são exemplos para testar o fluxo. Use dados fictícios no projeto local.
+O painel consulta os últimos 100 eventos a cada cinco segundos. Registra cadastros, entradas e saídas, publicações, candidaturas, edições, alterações de status e de pagamentos simulados na mesma transação da operação. As abas Vagas e Contas permitem gerenciar os registros e exportar CSV. A área da empresa restringe as candidaturas aos anúncios daquela conta.

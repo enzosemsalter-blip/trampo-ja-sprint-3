@@ -5,6 +5,8 @@ import hashlib
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import mimetypes
+import storage
 import os
 from pathlib import Path
 import re
@@ -92,11 +94,6 @@ EXAMPLE_COMPANIES = (
         ("Organização de arquivos", TYPES[4], 15000, "Picanço", "Guarulhos"),
     )),
 )
-STATIC = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
-    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-}
 SESSION_LIFETIME = 8 * 60 * 60
 USER_SUMMARY = "id, nome_completo, tipo_perfil"
 
@@ -107,51 +104,52 @@ class ApiError(Exception):
         super().__init__(message)
 
 
+CLOUD = os.environ.get("VERCEL") == "1"
+
+
 def connect():
-    db = sqlite3.connect(DATABASE)
+    db = sqlite3.connect(":memory:" if CLOUD else DATABASE)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     return db
 
 
-def init_database():
-    with closing(connect()) as db, db:
-        db.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
-        db.execute("BEGIN IMMEDIATE")
-        fresh_demo = not db.execute("SELECT 1 FROM usuarios WHERE email = ?",
-                                    (DEMO_EMAIL["Admin"],)).fetchone()
-        for name, role, function in (
-            ("Freelancer Demo", "Trabalhador", "Atendimento"),
-            (DEMO_COMPANY, "Contratante", "Contratação"),
-            ("Painel Demo", "Admin", "Gestão"),
-        ):
-            account = db.execute("SELECT id, senha_hash FROM usuarios WHERE email = ? AND tipo_perfil = ?",
-                                 (DEMO_EMAIL[role], role)).fetchone()
-            if account and not account["senha_hash"]:
-                db.execute("UPDATE usuarios SET senha_hash = ? WHERE id = ?",
-                           (hashed_record(DEMO_PASSWORD[role]), account["id"]))
-                db.execute("DELETE FROM sessoes WHERE usuario_id = ?", (account["id"],))
-            elif fresh_demo and not account:
-                db.execute(
-                    """INSERT INTO usuarios
-                       (nome_completo, telefone, endereco, email, tipo_perfil, funcao_principal, senha_hash)
-                       VALUES (?, '00000000000', 'Guarulhos, SP', ?, ?, ?, ?)""",
-                    (name, DEMO_EMAIL[role], role, function, hashed_record(DEMO_PASSWORD[role])),
-                )
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        columns = {column["name"] for column in db.execute("PRAGMA table_info(vagas)")}
-        if version < 2:
-            seed_example_catalog(db, version, fresh_demo, columns)
-        if version < 3:
-            for field in ("logradouro", "numero", "complemento", "cep"):
-                if field not in columns:
-                    db.execute(f"ALTER TABLE vagas ADD COLUMN {field} TEXT NOT NULL DEFAULT ''")
-        if version < 4:
-            user_columns = {column["name"] for column in db.execute("PRAGMA table_info(usuarios)")}
-            if "documento_hash" not in user_columns:
-                db.execute("ALTER TABLE usuarios ADD COLUMN documento_hash TEXT")
-            db.execute("PRAGMA user_version = 4")
-
+def init_database(db):
+    db.executescript((BASE / "schema.sql").read_text(encoding="utf-8"))
+    db.execute("BEGIN IMMEDIATE")
+    fresh_demo = not db.execute("SELECT 1 FROM usuarios WHERE email = ?",
+                                (DEMO_EMAIL["Admin"],)).fetchone()
+    for name, role, function in (
+        ("Freelancer Demo", "Trabalhador", "Atendimento"),
+        (DEMO_COMPANY, "Contratante", "Contratação"),
+        ("Painel Demo", "Admin", "Gestão"),
+    ):
+        account = db.execute("SELECT id, senha_hash FROM usuarios WHERE email = ? AND tipo_perfil = ?",
+                             (DEMO_EMAIL[role], role)).fetchone()
+        if account and not account["senha_hash"]:
+            db.execute("UPDATE usuarios SET senha_hash = ? WHERE id = ?",
+                       (hashed_record(secrets.token_urlsafe(36) if CLOUD else DEMO_PASSWORD[role]), account["id"]))
+            db.execute("DELETE FROM sessoes WHERE usuario_id = ?", (account["id"],))
+        elif fresh_demo and not account:
+            db.execute(
+                """INSERT INTO usuarios
+                   (nome_completo, telefone, endereco, email, tipo_perfil, funcao_principal, senha_hash)
+                   VALUES (?, '00000000000', 'Guarulhos, SP', ?, ?, ?, ?)""",
+                (name, DEMO_EMAIL[role], role, function, hashed_record(secrets.token_urlsafe(36) if CLOUD else DEMO_PASSWORD[role])),
+            )
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    columns = {column["name"] for column in db.execute("PRAGMA table_info(vagas)")}
+    if version < 2:
+        seed_example_catalog(db, version, fresh_demo, columns)
+    if version < 3:
+        for field in ("logradouro", "numero", "complemento", "cep"):
+            if field not in columns:
+                db.execute(f"ALTER TABLE vagas ADD COLUMN {field} TEXT NOT NULL DEFAULT ''")
+    if version < 4:
+        user_columns = {column["name"] for column in db.execute("PRAGMA table_info(usuarios)")}
+        if "documento_hash" not in user_columns:
+            db.execute("ALTER TABLE usuarios ADD COLUMN documento_hash TEXT")
+        db.execute("PRAGMA user_version = 4")
 
 def seed_example_catalog(db, version, fresh_demo, columns):
     owner_id = db.execute("SELECT id FROM usuarios WHERE email = ?",
@@ -304,10 +302,10 @@ class TrampoJaRequests:
             ("Cache-Control", "no-store"),
             ("X-Content-Type-Options", "nosniff"),
             ("Content-Security-Policy",
-             "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"),
+             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"),
         ]
         if cookie:
-            headers.append(("Set-Cookie", cookie))
+            headers.append(("Set-Cookie", cookie + ("; Secure" if CLOUD else "")))
         self.respond(status, headers, content)
 
     def send_json(self, status, payload, cookie=None):
@@ -352,11 +350,15 @@ class TrampoJaRequests:
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in STATIC:
-            filename, mime = STATIC[path]
-            self.send_bytes(200, (BASE / "static" / filename).read_bytes(), mime)
-        elif path.startswith("/api/"):
+        if path.startswith("/api/"):
             self.dispatch(path, None)
+        elif not CLOUD:
+            root = (BASE / "dist").resolve()
+            file = (root / (path.lstrip("/") or "index.html")).resolve()
+            if root in file.parents and file.is_file():
+                self.send_bytes(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+            else:
+                self.send_json(404, {"erro": "Execute npm run build para gerar a interface."})
         else:
             self.send_json(404, {"erro": "Página não encontrada."})
 
@@ -366,16 +368,56 @@ class TrampoJaRequests:
     def dispatch(self, path, read_payload):
         try:
             data = read_payload() if read_payload else None
-            with closing(connect()) as db, db:
-                user = self.user(db)
-                payload, cookie = (self.write_api(db, path, data, user) if read_payload
-                                   else (self.read_api(db, path, user), None))
+            for attempt in range(4):
+                with closing(connect()) as db:
+                    revision = None
+                    if CLOUD:
+                        content, revision = storage.read_snapshot()
+                        if content:
+                            db.deserialize(content)
+                        else:
+                            init_database(db)
+                    with db:
+                        user = self.user(db)
+                        if read_payload:
+                            before = db.total_changes
+                            payload, cookie = self.write_api(db, path, data, user)
+                            if db.total_changes > before:
+                                self.audit(db, path, payload, user)
+                        else:
+                            payload, cookie = self.read_api(db, path, user), None
+                    if CLOUD and (read_payload or revision is None):
+                        try:
+                            storage.save_snapshot(db.serialize(), revision)
+                        except storage.RevisionConflict:
+                            if attempt == 3:
+                                raise ApiError(409, "O banco recebeu outras alterações. Tente novamente.")
+                            continue
+                    break
             self.send_json(200, payload, cookie)
         except ApiError as err:
             self.send_json(err.status, {"erro": str(err)})
-        except sqlite3.Error as err:
+        except (sqlite3.Error, OSError) as err:
             self.log_error("Erro do banco: %s", err)
             self.send_json(500, {"erro": "O banco de dados está indisponível. Tente novamente."})
+
+    def audit(self, db, path, payload, user):
+        actions = {"/api/login": "Login realizado", "/api/sair": "Sessão encerrada",
+                   "/api/cadastro": "Cadastro realizado", "/api/usuarios": "Conta criada",
+                   "/api/vagas": "Vaga publicada"}
+        action = actions.get(path)
+        if not action:
+            if path.endswith("/candidatura"):
+                action = "Candidatura recebida"
+            elif path.endswith("/pagamento"):
+                action = "Pagamento simulado atualizado"
+            elif path.startswith("/api/usuarios/"):
+                action = "Status de conta atualizado"
+            else:
+                action = "Vaga atualizada"
+        actor = user or payload.get("usuario")
+        db.execute("INSERT INTO atividade (acao, perfil, recurso) VALUES (?, ?, ?)",
+                   (action, actor["tipo_perfil"] if actor else "Visitante", path))
 
     def read_api(self, db, path, user):
         if path == "/api/sessao":
@@ -411,6 +453,10 @@ class TrampoJaRequests:
                    WHERE v.contratante_id = ? OR ? = 'Admin' ORDER BY v.id DESC""",
                 (user["id"], user["tipo_perfil"])),
                 "candidatos": self.applicants(db, user)}
+        if path == "/api/atividade":
+            require(user, "Admin")
+            return {"eventos": rows(db, "SELECT * FROM atividade ORDER BY id DESC LIMIT 100"),
+                    "total": db.execute("SELECT COUNT(*) FROM atividade").fetchone()[0]}
         if path == "/api/painel":
             require(user, "Admin")
             return {"usuarios": rows(db,
@@ -448,7 +494,12 @@ class TrampoJaRequests:
             if not account or not account["senha_hash"]:
                 raise ApiError(401, "Confira o e-mail e a senha.")
             salt, digest = account["senha_hash"].split(":")
-            if not secrets.compare_digest(derive_hash(password, bytes.fromhex(salt)), digest):
+            valid = secrets.compare_digest(derive_hash(password, bytes.fromhex(salt)), digest)
+            if CLOUD and email.lower() in DEMO_EMAIL.values():
+                secret = os.environ.get("TRAMPOJA_ADMIN_PASSWORD")
+                valid = (account["tipo_perfil"] == "Admin" and secret and
+                         secrets.compare_digest(password.encode(), secret.encode()))
+            if not valid:
                 raise ApiError(401, "Confira o e-mail e a senha.")
             if "tipo_perfil" in data and data["tipo_perfil"] != account["tipo_perfil"]:
                 raise ApiError(401, "Este login pertence a outro tipo de perfil.")
@@ -621,7 +672,8 @@ if __name__ == "__main__":
     parser.add_argument("--host", choices=("127.0.0.1",), default="127.0.0.1")
     parser.add_argument("--strictPort", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    init_database()
+    with closing(connect()) as db, db:
+        init_database(db)
     with ThreadingHTTPServer((args.host, args.port), Handler) as server:
         print(f"Trampo Já disponível em http://127.0.0.1:{server.server_port}", flush=True)
         try:

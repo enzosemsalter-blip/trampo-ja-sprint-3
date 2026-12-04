@@ -2,14 +2,21 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "builds": [
     {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": { "distDir": "dist" }
+    },
+    {
       "src": "wsgi.py",
       "use": "@vercel/python",
       "config": {
-        "includeFiles": ["app.py", "schema.sql", "static/**"]
+        "includeFiles": ["app.py", "schema.sql", "storage.py"],
+        "excludeFiles": ["node_modules/**", "dist/**", "public/**", "src/**"]
       }
     }
   ],
   "routes": [
-    { "src": "/(.*)", "dest": "/wsgi.py" }
+    { "src": "/api/(.*)", "dest": "/wsgi.py" },
+    { "handle": "filesystem" }
   ]
 }

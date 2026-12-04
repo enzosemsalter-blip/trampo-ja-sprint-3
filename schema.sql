@@ -49,3 +49,11 @@ CREATE TABLE IF NOT EXISTS sessoes (
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
     expira_em INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS atividade (
+    id INTEGER PRIMARY KEY,
+    acao TEXT NOT NULL,
+    perfil TEXT NOT NULL,
+    recurso TEXT NOT NULL,
+    data TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -3,7 +3,8 @@ from email.message import Message
 from http import HTTPStatus
 import logging
 
-from app import TrampoJaRequests, init_database
+from contextlib import closing
+from app import CLOUD, TrampoJaRequests, connect, init_database
 
 
 class WsgiRequest(TrampoJaRequests):
@@ -29,7 +30,9 @@ class WsgiRequest(TrampoJaRequests):
         logging.getLogger(__name__).error(message, *args)
 
 
-init_database()
+if not CLOUD:
+    with closing(connect()) as db, db:
+        init_database(db)
 
 
 def app(environ, start_response):
